@@ -1,0 +1,48 @@
+name: Build Linux release candidates
+
+on:
+  push:
+    branches: [main, lp-03-packaging]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    # Do not link release candidates against the latest runner's glibc.
+    container: ubuntu:22.04
+    steps:
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl git build-essential gcc-mingw-w64-x86-64 python3 binutils gzip tar pkg-config desktop-file-utils
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/install-rust.sh
+          sh /tmp/install-rust.sh -y --profile minimal --default-toolchain 1.101.0
+          "$HOME/.cargo/bin/rustup" component add rust-docs
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Test
+        run: |
+          cargo test --locked
+          cargo build --locked
+          bash tests/provision-failure.sh target/debug/launchpad
+      - name: Build and verify
+        run: |
+          bash packaging/release.sh
+          # release.sh verifies the generated packages.
+          desktop-file-validate packaging/launchpad-proton.desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x86_64-release-candidate
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/SHA256SUMS
+          if-no-files-found: error

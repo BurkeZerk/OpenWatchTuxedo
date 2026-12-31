@@ -1,10 +1,11 @@
 """Build from an allowlist. Never recurse over the workspace or a prefix."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import hashlib, os, shutil, subprocess as sp, json, tomllib, re
+import hashlib, os, shutil, subprocess as sp, json, re
 
 target = "x86_64-unknown-linux-gnu"
-version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+metadata_no_deps = json.loads(sp.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], text=True))["packages"]
+version = next(p["version"] for p in metadata_no_deps if p["name"] == "launchpad")
 name = f"Launchpad-{version}"
 dist = Path("dist").resolve()
 dist.mkdir(exist_ok=True)
@@ -34,8 +35,16 @@ def notices(dest):
     note("GCC runtime exception",(root/"licenses/GCC-exception-3.1.txt").read_text())
     note("GNU GPL version 3",(root/"licenses/GPL-3.0-or-later.txt").read_text())
     crt = Path(os.environ.get("MINGW_NOTICES","/usr/share/licenses/mingw-w64-crt"))
-    for file in ("COPYING.MinGW-w64.txt", "COPYING.MinGW-w64-runtime.txt"):
-        note(file,(crt/file).read_text())
+    if crt.is_dir() or "MINGW_NOTICES" in os.environ:
+        for file in ("COPYING.MinGW-w64.txt", "COPYING.MinGW-w64-runtime.txt"):
+            note(file,(crt/file).read_text())
+    else:
+        # Debian/Ubuntu use consolidated copyright notices instead.
+        for package in ("mingw-w64-common", "mingw-w64-x86-64-dev", "gcc-mingw-w64-base"):
+            file = Path("/usr/share/doc") / package / "copyright"
+            if not file.is_file():
+                raise SystemExit(f"Missing MinGW build notice: {file}")
+            note(package, file.read_text())
     for package in metadata["packages"]:
         if package['source'] is None: continue
         src = Path(package["manifest_path"]).parent
@@ -68,14 +77,17 @@ def packages(tmp):
     (portable/"Launchpad").chmod(0o755)
     copy("packaging/START-HERE.txt",portable/"START-HERE.txt")
     copy("LICENSE",portable/"LICENSE")
+    copy("packaging/check-host.sh",portable/"check-host.sh")
+    (portable/"check-host.sh").chmod(0o755)
     notices(portable/"notices")
     for rel in ("Cargo.toml Cargo.lock LICENSE README.md MECHANICS.md mechanics.json .gitignore docs/DEVELOPMENT.md tests/provision-failure.sh tests/umu-contract.sh tests/umu-smoke.sh tests/pointer-probe.c "
                 "src/main.rs src/runtime.rs src/provision.rs src/ui.rs src/art.rs src/picker.rs "
                 "pointer/Cargo.toml pointer/build.rs pointer/src/lib.rs pointer/src/mouse.c "
                 "packaging/START-HERE.txt packaging/launchpad-proton.desktop "
-                "packaging/launchpad-proton.svg packaging/package.py packaging/release.sh").split():
+                "packaging/launchpad-proton.svg packaging/package.py packaging/release.sh packaging/check-host.sh packaging/verify-release.py docs/DISTRIBUTION.md .github/workflows/build.yml").split():
         copy(rel,src/rel)
-    (src/"packaging/release.sh").chmod(0o755)
+    for rel in ("packaging/release.sh", "packaging/check-host.sh", "tests/provision-failure.sh", "tests/umu-contract.sh", "tests/umu-smoke.sh"):
+        (src/rel).chmod(0o755)
     out=[]
     for folder in (portable,src):
         for p in folder.rglob("*"):

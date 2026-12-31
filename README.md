@@ -16,7 +16,7 @@ Use `--launch` to start with saved options (add `--install-runtime` to explicitl
 
 ## Creating distributions
 
-Run `bash packaging/release.sh` on a build system with Python 3.11+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set LAUNCHPAD_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. Release outputs and SHA256SUMS are in dist.
+Run `bash packaging/release.sh` on a build system with Python 3.10+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set LAUNCHPAD_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. Release outputs and SHA256SUMS are in dist.
 
 ## Scope and testing
 
@@ -27,3 +27,6 @@ UMU prepares its own prefix (`compat-umu`) before Launchpad reapplies the shim. 
 On CachyOS with UMU 1.4.3 and Steam Runtime 4, first and repeat launches passed with the synthetic Windows probe and OpenWatch v0.0.15. Offline tests covered mouse input, server selection, dragging and normal exit. The probe verified that a Windows child process kept the original pointer behavior. Authenticated gameplay remains untested. See the [host test instructions and results](docs/DEVELOPMENT.md) for details.
 
 The wrapper's source is provided under the MIT license. Third-party components retain their respective licenses.
+
+See [the distribution plan](docs/DISTRIBUTION.md) for the target host envelope,
+release candidate workflow, and clean-install testing checklist.

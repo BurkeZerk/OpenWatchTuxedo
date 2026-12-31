@@ -14,3 +14,4 @@ fi
 export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/build"$'\x1f'"--remap-path-prefix=$PWD=/source"$'\x1f'"-Lnative=$libs"
 cargo build --release --locked --target x86_64-unknown-linux-gnu
 python3 packaging/package.py
+python3 packaging/verify-release.py
