@@ -42,7 +42,7 @@ jobs:
         with:
           name: linux-x86_64-release-candidate
           path: |
-            dist/*.tar.gz
-            dist/*.deb
-            dist/SHA256SUMS
+            dist-*/*.tar.gz
+            dist-*/*.deb
+            dist-*/SHA256SUMS
           if-no-files-found: error

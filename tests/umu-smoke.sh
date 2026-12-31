@@ -3,7 +3,7 @@
 # Uses a disposable prefix and tiny Windows probe, never OpenWatch or its data.
 set -eu
 binary="$(realpath "${1:-target/debug/tuxedo}")"
-ge="$(realpath "${2:?Pass the installed GE-Proton11-19-x86_64 directory as argument two}")"
+ge="$(realpath "${2:?Pass the installed Proton directory as argument two}")"
 script="$(cd "$(dirname "$0")" && pwd)"
 backend="${3:---umu}"
 case "$backend" in
@@ -35,7 +35,7 @@ root = pathlib.Path(sys.argv[1])
 }))
 PY
 export XDG_DATA_HOME="$tmp/data"
-log="$XDG_DATA_HOME/openwatch-tuxedo/$prefix/session.log"
+log_dir="$XDG_DATA_HOME/openwatch-tuxedo"
 launcher="$tmp/install/OpenWatchLauncher.exe.result"
 child="$tmp/install/ProbeChild.exe.result"
 for pass in 1 2; do
@@ -47,7 +47,7 @@ for pass in 1 2; do
         for report in "$launcher" "$child"; do
             [ ! -f "$report" ] || cat "$report"
         done
-        [ ! -f "$log" ] || tail -100 "$log"
+        for log in "$log_dir"/"$prefix"*/session.log; do [ ! -f "$log" ] || tail -20 "$log"; done
         echo "Probe pass $pass failed; retained $tmp for private inspection." >&2
         exit 1
     fi
@@ -55,7 +55,7 @@ for pass in 1 2; do
     # must produce its own evidence even if the runner returns success.
     mv "$launcher" "$tmp/launcher-$pass.result"
     mv "$child" "$tmp/child-$pass.result"
-    cp "$log" "$tmp/session-$pass.log"
+    cp "$log_dir"/"$prefix"*/session.log "$tmp/session-$pass.log"
 done
 echo "PASS: real $runner startup and repeat launch, mouse shim and child process."
 echo "Temporary files retained for inspection: $tmp"

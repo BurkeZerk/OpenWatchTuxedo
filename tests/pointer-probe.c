@@ -4,6 +4,9 @@
 #include <windows.h>
 #include <stdio.h>
 #include <wchar.h>
+#ifdef EVENT_TEST
+#include "pointer-events.h"
+#endif
 
 int wmain(void) {
     WCHAR path[32768];
@@ -22,10 +25,20 @@ int wmain(void) {
     if (!report) return 16;
     path[len] = L'\0';
     setvbuf(report, NULL, _IONBF, 0);
+#ifdef NATIVE_CONTROL
+    if (GetModuleHandleW(L"padmouse.dll")) return 37;
+    return pointer_events(report);
+#endif
     if (!GetModuleHandleW(L"padmouse.dll")) {
         fprintf(report, "FAIL: padmouse.dll not loaded\n");
         return 17;
     }
+#ifdef EVENT_TEST
+    if (!child) {
+        int result=pointer_events(report);
+        if (result) return result;
+    }
+#endif
     POINTER_INFO info;
     SetLastError(0);
     BOOL ok = GetPointerInfo(1, &info);

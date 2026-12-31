@@ -17,6 +17,7 @@ const GOLD: Color32 = Color32::from_rgb(255, 177, 57);
 const GOOD: Color32 = Color32::from_rgb(104, 217, 164);
 pub struct App {
     opts: Setup,
+    support: Option<Result<crate::pe::Support, String>>,
     picker: Option<Picker>,
     shot: Option<PathBuf>,
     frame: usize,
@@ -206,8 +207,10 @@ impl App {
         style.visuals.selection.bg_fill = Color32::from_rgb(137, 86, 25);
         style.spacing.button_padding = vec2(14., 9.);
         ctx.set_style(style);
+        let opts = Setup::load();
         Self {
-            opts: Setup::load(),
+            support: (!opts.needs_runtime()).then(|| opts.support()),
+            opts,
             picker: None,
             shot,
             frame: 0,
@@ -252,7 +255,11 @@ impl App {
         let rect = |x, y, a, b| Rect::from_min_size(at(x, y), vec2(a, b));
         let p = ui.painter().clone();
         let busy = self.rx.is_some();
-        let issue = self.opts.check().err();
+        let issue = self
+            .opts
+            .check()
+            .err()
+            .or_else(|| self.support.as_ref()?.as_ref().err().cloned());
         let needs_runtime = self.opts.needs_runtime();
         Image::new((self.penguin.id(), vec2(44., 44.))).paint_at(ui, rect(18., 16., 44., 44.));
         label(&p, at(74., 27.), "OpenWatch Tuxedo", 19., WHITE, true);
@@ -279,6 +286,20 @@ impl App {
             StrokeKind::Inside,
         );
         let has_game = self.opts.game.is_file();
+        let tool = self.opts.proton();
+        let name = tool.file_name().unwrap_or_default().to_string_lossy();
+        let label_text = if name.chars().count() > 24 {
+            format!("{}…", name.chars().take(23).collect::<String>())
+        } else {
+            name.to_string()
+        };
+        let managed = tool == crate::provision::managed(&crate::runtime::state());
+        let mouse = match &self.support {
+            Some(Ok(crate::pe::Support::MouseShim)) => "Launcher shim",
+            Some(Ok(crate::pe::Support::Native)) => "Native pointer support",
+            Some(Err(_)) => "Unsupported",
+            None => "Pending installation",
+        };
         let has_launcher = self.opts.launcher.is_file();
         for (i, (glyph, title, detail)) in [
             (
@@ -299,7 +320,15 @@ impl App {
                     "Optional"
                 },
             ),
-            ("mouse", "Mouse fix", "Launcher only"),
+            (
+                "mouse",
+                "Proton",
+                if needs_runtime && managed {
+                    "Managed GE-Proton"
+                } else {
+                    &label_text
+                },
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -329,17 +358,15 @@ impl App {
                     self.copied = Some(Instant::now());
                     ui.ctx().request_repaint_after(Duration::from_secs(2));
                 }
-            } else {
-                let (text, color) = if i == 0 {
-                    if needs_runtime {
-                        ("Proton missing", GOLD)
-                    } else {
-                        ("GE-Proton 11-19", DIM)
-                    }
-                } else if issue.is_none() && !needs_runtime {
-                    ("Enabled", GOOD)
+            } else if i == 2 {
+                let (text, color) = if needs_runtime && !managed {
+                    ("Missing", GOLD)
+                } else if needs_runtime {
+                    ("599 MB", GOLD)
+                } else if matches!(self.support, Some(Err(_))) {
+                    (mouse, GOLD)
                 } else {
-                    ("Setup needed", DIM)
+                    (mouse, GOOD)
                 };
                 p.text(
                     at(w - 38., cy),
@@ -368,7 +395,7 @@ impl App {
                     "Try again"
                 },
             ),
-            _ if needs_runtime => ("GE-Proton required", GOLD, "Install & launch"),
+            _ if needs_runtime => ("Install fallback", GOLD, "Install & launch"),
             _ => (
                 "Ready to launch",
                 GOOD,
@@ -477,12 +504,42 @@ impl App {
                         } else {
                             field.name()
                         };
-                        ui.label(RichText::new(title).color(WHITE).strong());
+                        if field == Field::Proton {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(title).color(WHITE).strong());
+                                ui.menu_button("Select runtime", |ui| {
+                                    for path in crate::runtime::runtimes() {
+                                        let name =
+                                            path.file_name().unwrap_or_default().to_string_lossy();
+                                        if ui
+                                            .button(name.as_ref())
+                                            .on_hover_text(path.display().to_string())
+                                            .clicked()
+                                        {
+                                            draft.steam = path;
+                                            self.message.clear();
+                                            ui.close_menu();
+                                        }
+                                    }
+                                    if ui.button("Managed GE-Proton 11-19").clicked() {
+                                        draft.steam.clear();
+                                        self.message.clear();
+                                        ui.close_menu();
+                                    }
+                                });
+                            });
+                        } else {
+                            ui.label(RichText::new(title).color(WHITE).strong());
+                        }
                         ui.horizontal(|ui| {
                             let path = field.path(draft);
                             let mut s = path.to_string_lossy().to_string();
-                            let input = TextEdit::singleline(&mut s)
-                                .hint_text("Browse or paste the full location");
+                            let input =
+                                TextEdit::singleline(&mut s).hint_text(if field == Field::Proton {
+                                    "Managed GE-Proton 11-19"
+                                } else {
+                                    "Browse or paste the full location"
+                                });
                             if ui.add_sized([400., 29.], input).changed() {
                                 *path = s.into();
                                 self.message.clear();
@@ -521,9 +578,7 @@ impl App {
                             "UMU manages the Steam Linux Runtime and has its own private prefix.",
                         );
                     }
-                    ui.label(
-                        "Leave Proton blank to use a managed copy (599 MB download if missing).",
-                    );
+                    ui.label("Switching Proton builds may require signing in again.");
                 });
             if !self.message.is_empty() {
                 ui.colored_label(GOLD, &self.message);
@@ -551,6 +606,7 @@ impl App {
                             self.message = e.to_string();
                         } else {
                             self.opts = draft.clone();
+                            self.support = (!draft.needs_runtime()).then(|| draft.support());
                             self.status = Status::Done;
                             close = true;
                         }
@@ -571,6 +627,13 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         if let Some(rx) = &self.rx {
             while let Ok(status) = rx.try_recv() {
+                if let Status::Runtime(_, patched) = status {
+                    self.support = Some(Ok(if patched {
+                        crate::pe::Support::MouseShim
+                    } else {
+                        crate::pe::Support::Native
+                    }));
+                }
                 self.status = status
             }
             if matches!(self.status, Status::Done | Status::Error(_)) {

@@ -1,14 +1,14 @@
-# OpenWatch Tuxedo 0.1.0-alpha.1
+# OpenWatch Tuxedo 0.1.0-alpha.2
 
 **Private alpha for trusted testers.** Authenticated gameplay remains a manual release gate.
 
-A Linux desktop wrapper for OpenWatchLauncher.exe and the game it starts. It uses a separate GE-Proton 11-19 environment and supplies a mouse-only GetPointerInfo implementation for the launcher. The default backend is UMU, with the original direct-Proton mode retained as an explicit fallback.
+OpenWatch Tuxedo runs your copy of OpenWatchLauncher.exe and the game it starts under Proton. UMU is the default backend. The launcher uses native pointer input when Tuxedo recognizes a working implementation. It applies a private mouse workaround to a recognized broken stub and stops on uncertain builds.
 
 ## Using a release
 
-Start with [the setup guide](packaging/START-HERE.txt). The portable archive includes a compiled executable with its mouse helper embedded. Extract `Tuxedo-0.1.0-alpha.1-Linux-x86_64.tar.gz` and run `./check-host.sh`, then `./Tuxedo` in the extracted folder. The alternative amd64 Debian package adds OpenWatch Tuxedo to the applications menu. Both use the same per-user data location.
+Start with [the setup guide](packaging/START-HERE.txt). The portable archive includes a compiled executable with its mouse helper embedded. Extract `Tuxedo-0.1.0-alpha.2-Linux-x86_64.tar.gz` and run `./check-host.sh`, then `./Tuxedo` in the extracted folder. The alternative amd64 Debian package adds OpenWatch Tuxedo to the applications menu. Both use the same per-user data location.
 
-Install [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) for your distribution before using the default execution backend. UMU manages the required Steam Linux Runtime itself; its first use may download additional runtime data. If the app needs help finding your files, choose Settings. When no compatible Proton installation is found, choose **Install & launch** to approve a 599 MB download of the pinned official release. Existing installations can still be selected manually. Tuxedo verifies both the downloaded archive and the specific DLL used by the compatibility fix before running it.
+Install [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) separately. UMU may download Steam Linux Runtime files on first use. In **Settings → Select runtime**, choose an installed Valve, Experimental, GE or CachyOS build. Browse to a different tool folder if necessary. For the fallback, choose **Managed GE-Proton 11-19**, save and approve **Install & launch**. The download is 599 MB. Tuxedo checks both the archive and DLL against the original pins.
 
 New installations use `$XDG_DATA_HOME/openwatch-tuxedo` (normally `~/.local/share/openwatch-tuxedo`). If only the previous `launchpad-proton` directory has settings, a prefix or an installed managed runtime, Tuxedo uses that directory in place. An empty new directory does not mask an existing setup. When both are populated, Tuxedo prefers its own directory. No files are migrated.
 
@@ -22,17 +22,14 @@ Use `--launch` to start with saved options (add `--install-runtime` to explicitl
 
 ## Creating distributions
 
-Run `bash packaging/release.sh` on a build system with Python 3.10+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set TUXEDO_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. Release outputs and SHA256SUMS are in dist.
+Run `bash packaging/release.sh` on a build system with Python 3.10+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set TUXEDO_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. The release outputs and SHA256SUMS are in `dist-0.1.0-alpha.2/`. The Alpha 1 directory is left intact.
 
 ## Scope and testing
 
-See [the compatibility notes](MECHANICS.md) for the original behavior and the exact Proton build. The helper is compiled from pointer/src/mouse.c. The wrapper verifies the installed library before creating a modified copy inside the dedicated prefix. No Steam library or original launcher is modified by this fix. A different GE build requires fresh validation. Managed runtimes are stored under the private XDG data directory, and incomplete installs are staged separately from completed installs. Keep the version check in place.
+The [Alpha 2 report](docs/RUNTIME.md) records observed results, limits and reproduction commands. The [earlier host tests](docs/DEVELOPMENT.md) include offline OpenWatch v0.0.15 validation. Alpha 2 used a synthetic Windows input and child-process probe. No live server or login was used.
 
-UMU prepares its own prefix (`compat-umu`) before Tuxedo reapplies the shim. The direct fallback keeps the previous prefix (`compat`) and its sign-in state. Direct Proton outside Steam is unsupported upstream. Each backend records runner output in a private `session.log`. Inspect and redact it before sharing.
-
-The packaged alpha passed first and repeat synthetic launches on CachyOS with UMU 1.4.4 and with direct Proton. Earlier, on CachyOS with UMU 1.4.3 and Steam Runtime 4, first and repeat launches passed with the synthetic Windows probe and OpenWatch v0.0.15. Offline tests covered mouse input, server selection, dragging and normal exit. The probe verified that a Windows child process kept the original pointer behavior. Authenticated gameplay remains untested. See the [host test instructions and results](docs/DEVELOPMENT.md) for details.
+UMU prepares the prefix before Tuxedo installs any required shim. Original GE-Proton11-19 environments retain `compat-umu` or `compat`. Other builds use distinct per-backend directories. Switching builds may require signing in again. Direct Proton outside Steam remains unsupported upstream. Each environment records a private `session.log`. Inspect and redact it before sharing.
 
 The wrapper's source is provided under the MIT license. Third-party components retain their respective licenses.
 
-See [the distribution plan](docs/DISTRIBUTION.md) for the target host envelope,
-release candidate workflow, and clean-install testing checklist.
+See the [distribution plan](docs/DISTRIBUTION.md) and [compatibility notes](MECHANICS.md).

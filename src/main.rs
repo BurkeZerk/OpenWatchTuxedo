@@ -1,3 +1,4 @@
+mod pe;
 mod picker;
 mod ui;
 use eframe::egui;
@@ -20,6 +21,14 @@ fn main() {
                     }
                     Verifying => eprintln!("Verifying GE-Proton archive…"),
                     Extracting => eprintln!("Extracting GE-Proton…"),
+                    Runtime(folder, patched) => eprintln!(
+                        "Prefix {folder} ({})",
+                        if patched {
+                            "launcher mouse shim"
+                        } else {
+                            "native pointer support"
+                        }
+                    ),
                     Preparing => eprintln!("Preparing compatibility environment…"),
                     InitializingUmu => eprintln!(
                         "Preparing UMU and its Steam Linux Runtime (first start may download it)…"

@@ -1,4 +1,4 @@
-// Mouse-only implementation for the launcher's Gio event loop on GE 11-19.
+// Mouse-only implementation for the launcher's Gio event loop on recognized Wine stubs.
 #define _WIN32_WINNT 0x0a00
 #include <windows.h>
 
@@ -27,9 +27,13 @@ __declspec(dllexport) BOOL WINAPI MouseInfo(UINT32 id, POINTER_INFO *info) {
         return FALSE;
     }
     ZeroMemory(info,sizeof(*info));
-    DWORD pos = GetMessagePos();
-    info->ptPixelLocation.x = (SHORT)LOWORD(pos);
-    info->ptPixelLocation.y = (SHORT)HIWORD(pos);
+    // Wine dispatches WM_POINTER before updating the thread's queued
+    // mouse message. GetMessagePos and GetKeyState can lag by one event.
+    if (!GetCursorPos(&info->ptPixelLocation)) {
+        DWORD pos = GetMessagePos();
+        info->ptPixelLocation.x = (SHORT)LOWORD(pos);
+        info->ptPixelLocation.y = (SHORT)HIWORD(pos);
+    }
     info->ptPixelLocationRaw = info->ptPixelLocation;
     info->pointerType = PT_MOUSE;
     info->pointerId = id;
@@ -42,7 +46,7 @@ __declspec(dllexport) BOOL WINAPI MouseInfo(UINT32 id, POINTER_INFO *info) {
     const int keys[] = { VK_LBUTTON,VK_RBUTTON,VK_MBUTTON,VK_XBUTTON1,VK_XBUTTON2 };
     unsigned buttons = 0;
     for (unsigned i = 0; i < 5; ++i) {
-        if (GetKeyState(keys[i]) & 0x8000) {
+        if (GetAsyncKeyState(keys[i]) & 0x8000) {
             buttons |= 1u << i;
             info->pointerFlags |= POINTER_FLAG_FIRSTBUTTON << i;
         }

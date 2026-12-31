@@ -7,7 +7,10 @@ import sys
 import tarfile
 from pathlib import Path, PurePosixPath
 
-dist = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
+def crate_version(manifest):
+    return re.search(rb'^version = "([^"]+)"', manifest, re.MULTILINE)[1].decode()
+
+dist = Path(sys.argv[1]) if len(sys.argv)>1 else Path("dist-" + crate_version(Path("Cargo.toml").read_bytes()))
 def require(condition, message):
     if not condition:
         raise SystemExit(f"FAIL: {message}")
@@ -67,7 +70,7 @@ for path in expected:
 require(source["LICENSE"] == portable["LICENSE"], "license mismatch")
 require(source["packaging/START-HERE.txt"] == portable["START-HERE.txt"], "instructions mismatch")
 require(source["packaging/check-host.sh"] == portable["check-host.sh"], "diagnostics mismatch")
-version = re.search(rb'^version = "([^"]+)"', source["Cargo.toml"][1], re.MULTILINE)[1].decode()
+version = crate_version(source["Cargo.toml"][1])
 deb = dist / f"openwatch-tuxedo_{version}_amd64.deb"
 require(set(manifest) == {deb.name, f"Tuxedo-{version}-Linux-x86_64.tar.gz", f"Tuxedo-{version}-source.tar.gz"}, "inconsistent version")
 require(version.encode() in portable["START-HERE.txt"][1].splitlines()[0], "stale setup guide")

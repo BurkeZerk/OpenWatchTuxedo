@@ -1,86 +1,70 @@
-OPENWATCH TUXEDO   /   0.1.0-alpha.1   /   LINUX x86_64
+OPENWATCH TUXEDO   /   0.1.0-alpha.2   /   LINUX x86_64
 
-Private alpha for trusted testers. Please keep this build private.
-
-Tuxedo starts the original Windows launcher in GE-Proton and supplies
-the mouse information that the launcher expects. The game opens from the
-launcher in the same session.
+Private alpha for trusted community testers. Please keep this build private.
+Tuxedo runs your Windows launcher through Proton. Authenticated gameplay
+still needs manual testing.
 
 WHAT YOU NEED
 
-• A 64-bit Intel or AMD Linux desktop with glibc 2.34 or newer, X11 or
-  Wayland, OpenGL, Python 3, curl, GNU tar, gzip, sha256sum and Vulkan
-  drivers suitable for Proton.
-• Install umu-launcher using your distribution's package manager or
-  instructions from https://github.com/Open-Wine-Components/umu-launcher.
-  Tuxedo uses umu-run from your PATH and does not install it. UMU may
-  download the Steam Linux Runtime on first use. Direct Proton is available
-  as an explicit fallback.
-• Your own OpenWatchLauncher.exe with its original data folder, the
-  matching game files and a server account. Tested with launcher v0.0.15.
-• Tuxedo needs GE-Proton11-19-x86_64. If you don't already have it,
-  Tuxedo can download and verify the official release (599 MB).
-  Allow several GB of free space for extraction and the private prefix.
-  No Steam library or existing Proton release is modified.
-  Other GE builds, even newer ones, are not compatible with this fix.
-
-For basic host diagnostics, run ./check-host.sh from the extracted folder.
-It does not install packages or modify your computer.
+• An x86_64 Linux desktop with glibc 2.34+, X11 or Wayland, OpenGL,
+  Vulkan drivers suitable for Proton, Python 3, curl, GNU tar, gzip
+  and sha256sum.
+• Install umu-launcher separately for your distribution. See
+  https://github.com/Open-Wine-Components/umu-launcher
+  The default backend needs umu-run on PATH. On first use UMU may
+  download the Steam Linux Runtime. Tuxedo does not install UMU.
+• Your own OpenWatchLauncher.exe with its original data folder, matching
+  game files and a server account. Keep credentials in the Windows app.
+• A compatible x86_64 Proton build. Windows input tests passed here on
+  Valve Proton 11.0-3, Proton Experimental (2026-12-21), GE-Proton11-19
+  and Proton-CachyOS (2026-12-04). Updates can change compatibility.
+  Allow several GB for Proton, its runtime and private Windows folders.
 
 GET STARTED
 
-1. Portable archive — extract the entire archive. Open the extracted folder
-   and double-click Tuxedo or run ./Tuxedo in a terminal.
-   If needed, right-click Tuxedo, open Properties > Permissions and
-   allow running it as a program.
-   Debian or Ubuntu — if you chose the .deb instead, install it with your
-   software manager and open OpenWatch Tuxedo from the Games menu.
-   Only one package is needed.
+1. Extract the entire portable archive. Run ./check-host.sh for basic
+   diagnostics, then double-click Tuxedo or run ./Tuxedo in a terminal.
+   If needed, allow execution in the file's permission settings.
+   Debian package users can open OpenWatch Tuxedo from the Games menu.
 
-2. Choose Settings if anything is missing. Browse to OpenWatchLauncher.exe.
-   Optionally choose a Steam folder or an extracted GE-Proton folder
-   containing the file called proton and choose Use this folder. Select
-   Show hidden folders if needed. Choosing Overwatch.exe is optional.
-   Save settings.
+2. In Settings, browse to OpenWatchLauncher.exe. Use Select runtime for
+   detected tools or browse to a Proton folder containing the proton
+   script and files directory. Use only trusted builds. Choose
+   Overwatch.exe if you want Copy path. Save settings.
 
-3. Select Launch with UMU, or Install & launch if Proton is missing.
-   The latter downloads and verifies the pinned release. The first start
-   prepares a private Windows environment and can take a little longer.
-   Choose a server and sign in inside the Windows launcher. If it asks
-   for the game, switch back to Tuxedo, use Copy path, then paste into
-   the Windows file picker.
-   Press Play inside the original launcher.
+3. Choose Launch with UMU. If you need the fallback, select Managed
+   GE-Proton 11-19 in Settings, save and choose Install & launch to
+   approve the verified 599 MB download. Existing installs are reused.
 
-IF SOMETHING GOES WRONG
+4. Choose a server and sign in inside the Windows launcher. If it asks
+   for the game, switch back to Tuxedo and use Copy path. Paste it in
+   the Windows file picker, then press Play in the original launcher.
 
-• If the launcher is missing, keep its data folder beside the executable.
-• If the build check fails, confirm you have GE-Proton11-19-x86_64.
-  Clear the Steam/Proton field to use a managed installation instead.
-  If the download fails, check connectivity and disk space, then retry.
-• UMU is the default. Choose Direct Proton under Settings only if
-  troubleshooting requires the existing fallback. This mode is unsupported
-  upstream. The two backends use separate prefixes; sign in again if needed.
-  Runner output is stored in the private compatibility folder's session.log.
-  Review and redact logs before sharing. Offline UMU tests covered the
-  launcher and mouse input. Authenticated gameplay remains untested.
-• If a game is on another drive, use Drives in the picker. Check /media,
-  /run/media or /mnt. The game folder must be accessible to your user.
-• Tuxedo is a Linux desktop app. It looks in native, Flatpak and Snap
-  Steam locations. It still needs host graphics libraries and Python 3.
-• The helper is designed for a mouse. It does not emulate touch or a pen.
+TROUBLESHOOTING
+
+• Launcher shim means Tuxedo recognized a broken mouse implementation.
+  It changes a private copy of user32.dll for this environment. Native
+  pointer support means the helper and override are unnecessary.
+  This workaround covers mouse input only.
+• Unsupported means Tuxedo could not safely identify the implementation
+  or file layout. Choose another tested build or the managed fallback.
+  If a Steam build needs setup, finish installing it through Steam.
+• On another drive, use Drives and check /media, /run/media or /mnt.
+  Verify connectivity and disk space if setup or a download fails.
+• Direct Proton is a manual troubleshooting fallback, unsupported
+  upstream. Each backend has separate Windows environments. Switching
+  runtime or updating it can also require a new sign-in. Reselect the
+  original build and backend to return to their existing environment.
+• Runner diagnostics are in session.log in the selected environment.
+  Review and redact logs before sharing. Never share an entire prefix.
 
 PRIVACY AND REMOVAL
 
-New installations store settings, managed Proton and Windows environments
-in ~/.local/share/openwatch-tuxedo or $XDG_DATA_HOME/openwatch-tuxedo.
-If only the older launchpad-proton folder has settings, a prefix or a
-managed installation, Tuxedo keeps using that folder in place. If both
-are populated, it uses openwatch-tuxedo. UMU uses compat-umu and Direct
-Proton uses compat inside that folder.
-
-Removing the portable folder or uninstalling the package
-leaves this data intact. Keep it private, as it can contain sign-ins.
-Share the original release archive or installer only. No game, launcher,
-Proton build, Windows settings or account information is bundled.
-
-Independent community wrapper. Third-party software is provided separately.
+Fresh installs use $XDG_DATA_HOME/openwatch-tuxedo, normally
+~/.local/share/openwatch-tuxedo. Older launchpad-proton environments are
+reused in place if the new directory has no state. Original GE sessions
+keep compat-umu or compat. Other builds get separate directories.
+Removing the portable folder or package leaves settings, managed Proton,
+installed Windows software and sign-ins in place. Keep these private.
+Distribute only the original packages. No Windows launcher, game, account
+data, Proton build or UMU installation is included.

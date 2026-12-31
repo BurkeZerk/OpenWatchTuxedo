@@ -8,7 +8,7 @@ target = "x86_64-unknown-linux-gnu"
 metadata_no_deps = json.loads(sp.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], text=True))["packages"]
 version = next(p["version"] for p in metadata_no_deps if p["name"] == "tuxedo")
 name = f"Tuxedo-{version}"
-dist = Path("dist").resolve()
+dist = Path(f"dist-{version}").resolve()
 dist.mkdir(exist_ok=True)
 binary = Path("target") / target / "release/tuxedo"
 run = lambda *cmd: sp.check_output(cmd, text=True)
@@ -118,9 +118,9 @@ Maintainer: Tuxedo contributors <tuxedo@example.invalid>
 Depends: libc6 (>= 2.34), libgcc-s1, libgl1, libegl1, libx11-6, libxcb1, libxkbcommon0, libxrandr2, libxi6, libxcursor1, libwayland-client0, python3, coreutils, curl, tar, gzip
 Recommends: umu-launcher
 Description: OpenWatch Tuxedo compatibility launcher for Linux
- Starts an existing Windows launcher in a private GE-Proton 11-19
+ Starts an existing Windows launcher in a private Proton
  session with mouse compatibility. Supply your own launcher and game.
- Tuxedo can install the pinned GE-Proton release. No game files are included.
+ Tuxedo can install GE-Proton 11-19 as a fallback. No game files are included.
 """)
     (tmp/"debian-binary").write_bytes(b"2.0\n")
     for root in (data,control): tar(root,".",tmp/(root.name+".tar.gz"))

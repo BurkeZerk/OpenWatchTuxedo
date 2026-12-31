@@ -10,6 +10,8 @@ The wrapper starts the installed GUI and keeps it responsible for its Windows be
 
 ## Local compatibility behavior
 
-GE-Proton11-19-x86_64's x64 user32 GetPointerInfo at 0x180031350 (ordinal 1866) returns error 87. The private copy uses an export forwarder to a locally built mouse helper. Mouse position and time come from the current message. For each zero-based button i the change is 2i + 1 on press and 2i + 2 on release. The helper preserves the original failure for other executables. This is mouse support only. It does not emulate touch or stylus input.
+On the four [tested Proton builds](docs/RUNTIME.md), the x64 Wine user32 GetPointerInfo stub returns FALSE with error 87. Tuxedo resolves the named export in the PE image and redirects it in a private copy to a locally built mouse helper. Known native pointer support bypasses this step. Unknown implementations stop before prefix preparation.
 
-The launcher runs with GE's waitforexitandrun (script line 3253) in one dedicated compatibility directory. The local copy is generated only from the verified installed build. The Steam installation and Windows executable are never patched. These are wrapper decisions based on the offline trial, separate from original launcher constants.
+The launcher helper reads current mouse position and button state because Wine can deliver a pointer event before updating queued mouse state. It uses the message position as a fallback and retains message time. For zero-based button i the change is 2i + 1 on press and 2i + 2 on release. Other executables retain the original stub behavior. This covers mouse input only.
+
+The launcher runs with waitforexitandrun inside a dedicated environment. UMU prepares the prefix first. Tuxedo never patches the Steam installation or the Windows launcher.

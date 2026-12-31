@@ -7,6 +7,7 @@ MECHANICS.md
 README.md
 docs/DEVELOPMENT.md
 docs/DISTRIBUTION.md
+docs/RUNTIME.md
 mechanics.json
 packaging/START-HERE.txt
 packaging/check-host.sh
@@ -22,10 +23,13 @@ pointer/build.rs
 pointer/src/lib.rs
 pointer/src/mouse.c
 src/main.rs
+src/pe.rs
 src/picker.rs
 src/provision.rs
 src/runtime.rs
 src/ui.rs
+tests/live-input.py
+tests/pointer-events.h
 tests/pointer-probe.c
 tests/provision-failure.sh
 tests/umu-contract.sh

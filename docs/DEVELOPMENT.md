@@ -5,6 +5,9 @@ OpenWatch launcher or a redistribution of the game. Preserve the working
 mouse compatibility shim until an upstream fix or native launcher removes
 the need for it.
 
+See [LP-04](RUNTIME.md) for current runtime selection, prefix isolation,
+Alpha 2 validation and release paths. The following sections are historical.
+
 ## LP-00 — baseline
 
 The supplied 1.0.0 source archive is the pristine Craft Anything baseline. Its SHA-256 is
