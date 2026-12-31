@@ -1,5 +1,4 @@
 use crate::{
-    art,
     picker::{Field, Picker},
     runtime::{Backend, Setup, Status},
 };
@@ -21,7 +20,7 @@ pub struct App {
     picker: Option<Picker>,
     shot: Option<PathBuf>,
     frame: usize,
-    image: TextureHandle,
+    penguin: TextureHandle,
     rx: Option<Receiver<Status>>,
     status: Status,
     settings: Option<Setup>,
@@ -181,7 +180,7 @@ fn control(
     }
 }
 impl App {
-    pub fn new(ctx: &Context, shot: Option<PathBuf>) -> Self {
+    pub fn new(ctx: &Context, shot: Option<PathBuf>, icon: IconData) -> Self {
         let mut fonts = FontDefinitions::default();
         let bold = FontFamily::Name("Bold".into());
         let mut family = fonts.families[&FontFamily::Proportional].clone();
@@ -212,7 +211,14 @@ impl App {
             picker: None,
             shot,
             frame: 0,
-            image: art::horizon(ctx),
+            penguin: ctx.load_texture(
+                "penguin",
+                ColorImage::from_rgba_unmultiplied(
+                    [icon.width as usize, icon.height as usize],
+                    &icon.rgba,
+                ),
+                TextureOptions::LINEAR,
+            ),
             rx: None,
             status: Status::Done,
             settings: None,
@@ -239,42 +245,21 @@ impl App {
         });
     }
     fn home(&mut self, ui: &mut Ui) {
-        let w = ui.max_rect().width().min(1080.);
-        let h = ui.max_rect().height().min(780.);
+        let w = ui.max_rect().width().min(760.);
+        let h = ui.max_rect().height().min(490.);
         let origin = ui.max_rect().center() - vec2(w, h) / 2.;
         let at = |x, y| origin + vec2(x, y);
         let rect = |x, y, a, b| Rect::from_min_size(at(x, y), vec2(a, b));
-        let margin = if w > 750. { 32. } else { 22. };
         let p = ui.painter().clone();
-        for dy in [0., 10.] {
-            let points = [
-                (0., 0.),
-                (13., -8.),
-                (26., 0.),
-                (26., 7.),
-                (13., -1.),
-                (0., 7.),
-            ];
-            for range in [[0, 1, 4, 5], [1, 2, 3, 4]] {
-                p.add(Shape::convex_polygon(
-                    range
-                        .iter()
-                        .map(|&i| at(margin + points[i].0, 33. + dy + points[i].1))
-                        .collect(),
-                    if dy == 0. {
-                        GOLD
-                    } else {
-                        Color32::from_rgb(240, 115, 31)
-                    },
-                    Stroke::NONE,
-                ));
-            }
-        }
-        label(&p, at(margin + 40., 37.), "Launchpad", 21., WHITE, true);
         let busy = self.rx.is_some();
+        let issue = self.opts.check().err();
+        let needs_runtime = self.opts.needs_runtime();
+        Image::new((self.penguin.id(), vec2(44., 44.))).paint_at(ui, rect(18., 16., 44., 44.));
+        label(&p, at(74., 27.), "OpenWatch Tuxedo", 19., WHITE, true);
+        label(&p, at(74., 50.), env!("CARGO_PKG_VERSION"), 13., DIM, false);
         if control(
             ui,
-            rect(w - margin - 121., 19., 121., 37.),
+            rect(w - 138., 19., 118., 38.),
             "options",
             "Settings",
             "settings",
@@ -284,56 +269,108 @@ impl App {
             self.settings = Some(self.opts.clone());
             self.message.clear();
         }
-        let issue = self.opts.check().err();
-        let needs_runtime = self.opts.needs_runtime();
-        let error = if let Status::Error(s) = &self.status {
-            Some(s.clone())
-        } else {
-            issue.clone()
-        };
-        let tall = (h - 396.).clamp(205., 260.);
-        let hero = rect(margin, 76., w - 2. * margin, tall);
-        p.rect_filled(hero, 15, CARD);
-        let iw = (tall * 2.4).min(hero.width() * 0.78);
-        let ir = Rect::from_min_size(hero.right_top() - vec2(iw, 0.), vec2(iw, tall));
-        let ip = p.with_clip_rect(hero);
-        Image::new((self.image.id(), ir.size()))
-            .corner_radius(15)
-            .paint_at(ui, ir);
-        for (x, y, s) in [
-            (0.425, 0.24, 4.),
-            (0.84, 0.19, 3.),
-            (0.915, 0.396, 4.5),
-            (0.56, 0.13, 1.9),
-        ] {
-            let o = ir.min + vec2(iw * x, tall * y);
-            for a in [vec2(0., s), vec2(s * 0.7, 0.)] {
-                ip.line_segment(
-                    [o - a, o + a],
-                    Stroke::new(1.0_f32, Color32::from_rgb(255, 215, 156)),
+
+        let row = 50. + (h - 388.).max(0.) / 6.;
+        p.rect(
+            rect(20., 76., w - 40., 3. * row),
+            10,
+            CARD,
+            Stroke::new(1_f32, EDGE),
+            StrokeKind::Inside,
+        );
+        let has_game = self.opts.game.is_file();
+        let has_launcher = self.opts.launcher.is_file();
+        for (i, (glyph, title, detail)) in [
+            (
+                "file",
+                "Launcher",
+                if has_launcher {
+                    "OpenWatchLauncher.exe"
+                } else {
+                    "Choose in Settings"
+                },
+            ),
+            (
+                "game",
+                "Game",
+                if has_game {
+                    "Overwatch.exe"
+                } else {
+                    "Optional"
+                },
+            ),
+            ("mouse", "Mouse fix", "Launcher only"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let cy = 76. + (i as f32 + 0.5) * row;
+            if i > 0 {
+                p.line_segment(
+                    [at(36., cy - row / 2.), at(w - 36., cy - row / 2.)],
+                    Stroke::new(1_f32, EDGE),
+                );
+            }
+            icon(&p, at(48., cy), glyph, DIM);
+            label(&p, at(74., cy), title, 14., WHITE, true);
+            label(&p, at(183., cy), detail, 14., DIM, false);
+            if i == 1 {
+                let copied = self.copied.is_some_and(|t| t.elapsed().as_secs_f32() < 2.);
+                if control(
+                    ui,
+                    rect(w - 162., cy - 16., 126., 32.),
+                    "copy",
+                    if copied { "Copied" } else { "Copy path" },
+                    if copied { "check" } else { "copy" },
+                    false,
+                    has_game,
+                ) {
+                    ui.ctx().copy_text(self.opts.game_path());
+                    self.copied = Some(Instant::now());
+                    ui.ctx().request_repaint_after(Duration::from_secs(2));
+                }
+            } else {
+                let (text, color) = if i == 0 {
+                    if needs_runtime {
+                        ("Proton missing", GOLD)
+                    } else {
+                        ("GE-Proton 11-19", DIM)
+                    }
+                } else if issue.is_none() && !needs_runtime {
+                    ("Enabled", GOOD)
+                } else {
+                    ("Setup needed", DIM)
+                };
+                p.text(
+                    at(w - 38., cy),
+                    Align2::RIGHT_CENTER,
+                    text,
+                    FontId::proportional(14.),
+                    color,
                 );
             }
         }
-        p.rect_stroke(
-            hero,
-            15,
-            Stroke::new(1.0_f32, Color32::from_white_alpha(22)),
-            StrokeKind::Inside,
-        );
-        let x = margin + if w > 750. { 32. } else { 22. };
-        let y = hero.center().y;
-        let (state, dot, btn) = match self.status {
-            Status::Preparing => ("PREPARING PROTON", GOLD, "Preparing…"),
-            Status::Downloading(_) => ("DOWNLOADING GE-PROTON", GOLD, "Downloading…"),
-            Status::Verifying => ("VERIFYING DOWNLOAD", GOLD, "Verifying…"),
-            Status::Extracting => ("INSTALLING GE-PROTON", GOLD, "Installing…"),
-            Status::InitializingUmu => ("PREPARING UMU", GOLD, "Preparing…"),
-            Status::Opening => ("STARTING", GOLD, "Opening…"),
-            Status::Running => ("SESSION ACTIVE", GOOD, "Running"),
-            _ if needs_runtime => ("INSTALLATION REQUIRED", GOLD, "Install & launch"),
-            _ if error.is_some() => ("CHECK SETUP", GOLD, "Launch with Proton"),
+        let (state, color, action) = match self.status {
+            Status::Preparing => ("Preparing Proton", GOLD, "Preparing…"),
+            Status::Downloading(_) => ("Downloading GE-Proton", GOLD, "Downloading…"),
+            Status::Verifying => ("Verifying download", GOLD, "Verifying…"),
+            Status::Extracting => ("Installing GE-Proton", GOLD, "Installing…"),
+            Status::InitializingUmu => ("Preparing UMU", GOLD, "Preparing…"),
+            Status::Opening => ("Starting OpenWatch", GOLD, "Opening…"),
+            Status::Running => ("Session active", GOOD, "Running"),
+            _ if issue.is_some() => ("Check setup", GOLD, "Review settings"),
+            Status::Error(_) => (
+                "Launch failed",
+                GOLD,
+                if needs_runtime {
+                    "Install & launch"
+                } else {
+                    "Try again"
+                },
+            ),
+            _ if needs_runtime => ("GE-Proton required", GOLD, "Install & launch"),
             _ => (
-                "READY TO LAUNCH",
+                "Ready to launch",
                 GOOD,
                 if self.opts.backend == Backend::Umu {
                     "Launch with UMU"
@@ -342,177 +379,77 @@ impl App {
                 },
             ),
         };
-        p.circle_filled(at(x + 5., y - 74.), 8., dot.gamma_multiply(0.12));
-        p.circle_filled(at(x + 5., y - 74.), 4., dot);
-        label(&p, at(x + 19., y - 74.), state, 12., dot, true);
+        let y = 76. + row * 3. + 41.;
+        p.circle_filled(at(29., y - 10.), 4., color);
+        label(&p, at(43., y - 10.), state, 16., color, true);
         label(
             &p,
-            at(x - 2., y - 33.),
-            "Windows launcher",
-            if w < 760. { 29. } else { 35. },
-            WHITE,
-            true,
+            at(43., y + 13.),
+            self.opts.backend.name(),
+            14.,
+            DIM,
+            false,
         );
-        let description = match self.status {
+        if control(
+            ui,
+            rect(w - 244., y - 23., 224., 46.),
+            "start",
+            action,
+            if issue.is_some() { "settings" } else { "play" },
+            true,
+            !busy,
+        ) {
+            if issue.is_some() {
+                self.settings = Some(self.opts.clone());
+            } else {
+                self.start(ui.ctx(), needs_runtime);
+            }
+        }
+        let error = match &self.status {
+            Status::Error(s) => Some(s.as_str()),
+            _ => issue.as_deref(),
+        };
+
+        let message = match self.status {
             Status::Downloading(bytes) => format!(
-                "Downloading Proton: {:.0} / {:.0} MB",
+                "{:.0} / {:.0} MB",
                 bytes as f64 / 1_000_000.,
                 crate::provision::ARCHIVE_BYTES as f64 / 1_000_000.
             ),
             Status::Verifying => "Checking the official release checksum.".into(),
             Status::Extracting => "Installing Proton in your private data folder.".into(),
             Status::InitializingUmu => {
-                "Preparing Steam Linux Runtime (first start may download).".into()
+                "UMU may download the Steam Linux Runtime on first use.".into()
             }
-            _ if needs_runtime && !busy => "Install GE-Proton once (599 MB download).".into(),
             _ if busy => "Keep the Windows launcher open while you play.".into(),
-            _ if self.opts.backend == Backend::Umu => {
-                "Run the launcher and game in one UMU session.".into()
+            _ if needs_runtime => {
+                "Install & launch downloads and verifies GE-Proton (599 MB).".into()
             }
-            _ => "Direct Proton compatibility fallback.".into(),
+            _ if has_game => {
+                "If prompted, use Copy path and paste it into the Windows file picker.".into()
+            }
+            _ => "Choose your game in the Windows launcher after signing in.".into(),
         };
-        label(
-            &p,
-            at(x, y + 4.),
-            &description,
-            if w < 760. { 14. } else { 16. },
-            Color32::from_gray(202),
-            false,
-        );
-        if control(
-            ui,
-            rect(x, y + 36., 222., 49.),
-            "start",
-            if issue.is_some() {
-                "Review settings"
-            } else {
-                btn
-            },
-            "play",
-            true,
-            !busy,
-        ) {
-            if issue.is_some() {
-                self.settings = Some(self.opts.clone())
-            } else {
-                self.start(ui.ctx(), needs_runtime)
-            }
-        }
-        let top = hero.bottom() - origin.y + 26.;
-        label(&p, at(margin, top + 9.), "Session setup", 18., WHITE, true);
-        let row = ((h - top - 96.) / 3.).clamp(57., 85.);
-        let card = rect(margin, top + 34., w - 2. * margin, row * 3.);
-        p.rect(
-            card,
-            12,
-            CARD,
-            Stroke::new(1.0_f32, EDGE),
-            StrokeKind::Inside,
-        );
-        let launcher = self
-            .opts
-            .launcher
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy();
-        for (i, (glyph, title, detail)) in [
-            (
-                "file",
-                "Launcher",
-                if launcher.is_empty() {
-                    "Choose in Settings"
-                } else {
-                    launcher.as_ref()
-                },
-            ),
-            (
-                "game",
-                "Game",
-                if self.opts.game.is_file() {
-                    "Overwatch.exe"
-                } else {
-                    "Optional"
-                },
-            ),
-            ("mouse", "Mouse compatibility", "Launcher only"),
-        ]
-        .iter()
-        .enumerate()
-        {
-            let cy = top + 34. + (i as f32 + 0.5) * row;
-            if i > 0 {
-                p.line_segment(
-                    [
-                        at(margin + 18., cy - row / 2.),
-                        at(w - margin - 18., cy - row / 2.),
-                    ],
-                    Stroke::new(1.0_f32, EDGE),
-                );
-            }
-            let o = at(margin + 36., cy);
-            p.rect_filled(
-                Rect::from_center_size(o, vec2(36., 36.)),
-                8,
-                Color32::from_rgb(37, 39, 47),
-            );
-            icon(&p, o, glyph, Color32::from_gray(214));
-            label(&p, at(margin + 69., cy), title, 14.5, WHITE, true);
-            let offset = if w > 760. { 292. } else { 225. };
-            label(&p, at(margin + offset, cy), detail, 14., DIM, false);
-            if i == 1 {
-                let copied = self.copied.is_some_and(|t| t.elapsed().as_secs_f32() < 2.);
-                if control(
-                    ui,
-                    rect(w - margin - 158., cy - 17., 138., 34.),
-                    "copy",
-                    if copied { "Copied" } else { "Copy path" },
-                    if copied { "check" } else { "copy" },
-                    false,
-                    self.opts.game.is_file(),
-                ) {
-                    ui.ctx().copy_text(self.opts.game_path());
-                    self.copied = Some(Instant::now());
-                    ui.ctx().request_repaint_after(Duration::from_secs(2));
-                }
-            } else if i == 2 {
-                if issue.is_none() && !needs_runtime {
-                    icon(&p, at(w - margin - 98., cy), "check", GOOD);
-                    label(&p, at(w - margin - 82., cy), "Enabled", 14., GOOD, true);
-                } else {
-                    label(
-                        &p,
-                        at(w - margin - 93., cy),
-                        "Setup needed",
-                        12.,
-                        GOLD,
-                        false,
+        let area = rect(22., y + 39., w - 44., h - y - 51.);
+        ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
+            ScrollArea::vertical().show(ui, |ui| {
+                if let Status::Downloading(bytes) = self.status {
+                    ui.add(
+                        ProgressBar::new(bytes as f32 / crate::provision::ARCHIVE_BYTES as f32)
+                            .fill(GOLD)
+                            .desired_height(6.),
                     );
                 }
-            } else {
-                p.text(
-                    at(w - margin - 22., cy),
-                    Align2::RIGHT_CENTER,
-                    if needs_runtime {
-                        "Proton missing"
-                    } else {
-                        "GE-Proton 11-19"
-                    },
-                    FontId::proportional(14.),
-                    DIM,
+                ui.add(
+                    Label::new(
+                        RichText::new(error.unwrap_or(&message))
+                            .size(14.)
+                            .color(if error.is_some() { GOLD } else { DIM }),
+                    )
+                    .wrap(),
                 );
-            }
-        }
-        let tip=error.as_deref().unwrap_or(if self.opts.game.is_file(){"If the launcher asks for the game, copy its path here and paste it into the file picker."}else{"Choose your game in the Windows launcher after you sign in."});
-        let area = rect(margin + 1., top + 43. + row * 3., w - 2. * margin - 2., 49.);
-        ui.put(
-            area,
-            Label::new(RichText::new(tip).size(14.).color(if error.is_some() {
-                GOLD
-            } else {
-                DIM
-            }))
-            .wrap(),
-        );
+            });
+        });
     }
     fn settings(&mut self, ctx: &Context) {
         let Some(draft) = self.settings.as_mut() else {
@@ -525,60 +462,102 @@ impl App {
             return;
         }
         let mut close = false;
-        let modal=Modal::new(Id::new("settings")).show(ctx,|ui|{
+        let modal = Modal::new(Id::new("settings")).show(ctx, |ui| {
             ui.set_width(514.);
-            ui.spacing_mut().item_spacing.y=9.;
-            ui.heading("Session settings");
-            ui.label("Choose the original launcher. Proton can be installed automatically.");
-            for field in [Field::Launcher,Field::Proton,Field::Game]{
-                ui.add_space(2.);
-                let title=if field==Field::Game{"Overwatch.exe  (optional, for Copy path)"}else{field.name()};
-                ui.label(RichText::new(title).color(WHITE).strong());
-                ui.horizontal(|ui|{
-                    let path=field.path(draft);
-                    let mut s=path.to_string_lossy().to_string();
-                    if ui.add_sized([404.,35.],TextEdit::singleline(&mut s).hint_text("Browse or paste the full location")).changed(){
-                        *path=s.into();
-                        self.message.clear();
+            ui.spacing_mut().item_spacing.y = 5.;
+            ui.spacing_mut().button_padding = vec2(12., 6.);
+            let reserve = if self.message.is_empty() { 70. } else { 110. };
+            ScrollArea::vertical()
+                .max_height(ctx.screen_rect().height() - reserve)
+                .show(ui, |ui| {
+                    ui.heading("Session settings");
+                    for field in [Field::Launcher, Field::Proton, Field::Game] {
+                        let title = if field == Field::Game {
+                            "Overwatch.exe  (optional, for Copy path)"
+                        } else {
+                            field.name()
+                        };
+                        ui.label(RichText::new(title).color(WHITE).strong());
+                        ui.horizontal(|ui| {
+                            let path = field.path(draft);
+                            let mut s = path.to_string_lossy().to_string();
+                            let input = TextEdit::singleline(&mut s)
+                                .hint_text("Browse or paste the full location");
+                            if ui.add_sized([400., 29.], input).changed() {
+                                *path = s.into();
+                                self.message.clear();
+                            }
+                            if ui.button("Browse…").clicked() {
+                                self.picker = Some(Picker::new(field, draft));
+                                self.message.clear();
+                            }
+                        });
                     }
-                    if ui.button("Browse…").clicked(){
-                        self.picker=Some(Picker::new(field,draft));
-                        self.message.clear();
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Backend").color(WHITE).strong());
+                        let umu =
+                            ui.radio_value(&mut draft.backend, Backend::Umu, "UMU (recommended)");
+                        let direct = ui.radio_value(
+                            &mut draft.backend,
+                            Backend::Direct,
+                            "Direct Proton (fallback)",
+                        );
+                        if umu.changed() || direct.changed() {
+                            self.message.clear();
+                        }
+                    });
+                    if draft.backend == Backend::Umu && !crate::runtime::umu_available() {
+                        ui.colored_label(
+                            GOLD,
+                            "umu-run is missing. Install umu-launcher for your distribution.",
+                        );
+                    } else if draft.backend == Backend::Direct {
+                        ui.label(
+                            "Direct Proton uses a separate prefix and is unsupported upstream.",
+                        );
+                    } else {
+                        ui.label(
+                            "UMU manages the Steam Linux Runtime and has its own private prefix.",
+                        );
                     }
+                    ui.label(
+                        "Leave Proton blank to use a managed copy (599 MB download if missing).",
+                    );
                 });
+            if !self.message.is_empty() {
+                ui.colored_label(GOLD, &self.message);
             }
             ui.separator();
-            ui.label(RichText::new("Execution backend").color(WHITE).strong());
             ui.horizontal(|ui| {
-                let umu_changed = ui.radio_value(&mut draft.backend, Backend::Umu, "UMU (recommended)").changed();
-                let direct_changed = ui.radio_value(&mut draft.backend, Backend::Direct, "Direct Proton (fallback)").changed();
-                if umu_changed || direct_changed {
+                if ui.button("Detect again").clicked() {
+                    *draft = Setup::default();
                     self.message.clear();
                 }
-            });
-            if draft.backend == Backend::Umu && !crate::runtime::umu_available() {
-                ui.colored_label(GOLD, "umu-run is missing. Install umu-launcher for your distribution.");
-            } else if draft.backend == Backend::Direct {
-                ui.label("Direct Proton is unsupported upstream. This fallback uses your previous prefix.");
-            } else {
-                ui.label("UMU manages the Steam Linux Runtime and has its own private prefix.");
-            }
-            ui.add_space(4.);
-            if self.message.is_empty(){
-                ui.label("The Steam/Proton field is optional. Launchpad can download the verified x86_64 GE-Proton 11-19 release (599 MB). Steam's files are left unchanged.");
-            }else{ui.colored_label(GOLD,&self.message);}
-            ui.separator();
-            ui.horizontal(|ui|{
-                if ui.button("Detect again").clicked(){*draft=Setup::default();self.message.clear()}
-                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                    if ui.add(Button::new(RichText::new("Save settings").color(BG).strong()).fill(GOLD)).clicked(){
-                        let mut error=draft.check().err();
-                        if !draft.game.as_os_str().is_empty() && (!draft.game.is_file()||!draft.game.is_absolute()||draft.game.file_name()!=Some("Overwatch.exe".as_ref())) {error=Some("Choose Overwatch.exe or clear the optional game field.".into())}
-                        if let Some(msg)=error{self.message=msg}
-                        else if let Err(e)=draft.save(){self.message=e.to_string()}
-                        else{self.opts=draft.clone();self.status=Status::Done;close=true}
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let save =
+                        Button::new(RichText::new("Save settings").color(BG).strong()).fill(GOLD);
+                    if ui.add(save).clicked() {
+                        if !draft.game.as_os_str().is_empty()
+                            && (!draft.game.is_file()
+                                || !draft.game.is_absolute()
+                                || draft.game.file_name() != Some("Overwatch.exe".as_ref()))
+                        {
+                            self.message =
+                                "Choose Overwatch.exe or clear the optional game field.".into();
+                        } else if let Err(msg) = draft.check() {
+                            self.message = msg;
+                        } else if let Err(e) = draft.save() {
+                            self.message = e.to_string();
+                        } else {
+                            self.opts = draft.clone();
+                            self.status = Status::Done;
+                            close = true;
+                        }
                     }
-                    if ui.button("Cancel").clicked(){close=true}
+                    if ui.button("Cancel").clicked() {
+                        close = true;
+                    }
                 });
             });
         });

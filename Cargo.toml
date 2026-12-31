@@ -1,6 +1,6 @@
 [package]
-name = "launchpad"
-version = "1.0.0"
+name = "tuxedo"
+version = "0.1.0-alpha.1"
 license = "MIT"
 edition = "2021"
 

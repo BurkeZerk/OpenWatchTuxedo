@@ -1,14 +1,13 @@
-# OpenWatch Launchpad for Linux — development status
+# OpenWatch Tuxedo — development status
 
-Launchpad is an independent interim compatibility bridge, not a native
+Tuxedo is an independent interim compatibility bridge, not a native
 OpenWatch launcher or a redistribution of the game. Preserve the working
 mouse compatibility shim until an upstream fix or native launcher removes
 the need for it.
 
 ## LP-00 — baseline
 
-The supplied `Launchpad-1.0.0-source.tar.gz` is the pristine Craft Anything
-baseline. Its SHA-256 is
+The supplied 1.0.0 source archive is the pristine Craft Anything baseline. Its SHA-256 is
 `4ee1b0ed9cc382a7bc0c09ed2762bcb472fdcbe787021bf368883291bcd2357f`.
 The archive matches the original Craft Anything release checksum.
 The extracted source reproduced the build and all four original unit tests
@@ -88,8 +87,9 @@ and Steam Runtime container. A restricted sandbox can fail before Wine starts.
 ```sh
 cargo build --locked
 ge="$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-19-x86_64"
-bash tests/umu-contract.sh target/debug/launchpad "$ge"
-bash tests/umu-smoke.sh target/debug/launchpad "$ge"
+bash tests/umu-contract.sh target/debug/tuxedo "$ge"
+bash tests/umu-smoke.sh target/debug/tuxedo "$ge"
+bash tests/umu-smoke.sh target/debug/tuxedo "$ge" --direct
 ```
 
 The contract test mocks UMU. The smoke test uses the host runtime cache
@@ -98,11 +98,11 @@ a disposable prefix and synthetic executables, without opening the game or
 using an account. The printed temporary directory contains
 `launcher-{1,2}.result`, `child-{1,2}.result` and `session-{1,2}.log` on
 success. On failure, inspect the current `install/*.result` files and
-`data/launchpad-proton/compat-umu/session.log`. Keep these files private.
+`data/openwatch-tuxedo/compat-umu/session.log`. Keep these files private.
 For process and DLL diagnostics, prefix the synthetic test command with
 `WINEDEBUG=+process,+loaddll`.
 
-### Host results on 2026-12-30
+### Astra’s host results on 2026-12-30 (0eec9d9)
 
 CachyOS x86_64, UMU 1.4.3, Steam Runtime 4, GE-Proton11-19-x86_64.
 
@@ -126,12 +126,30 @@ CachyOS x86_64, UMU 1.4.3, Steam Runtime 4, GE-Proton11-19-x86_64.
 - All nine Rust tests, the mock UMU contract and interrupted-download
   integration tests passed. The Windows probe compiled with warnings as errors.
 
+## Tuxedo 0.1.0-alpha.1 — private package validation, 2026-12-30
+
+On CachyOS x86_64 with umu-launcher 1.4.4-2, Steam Runtime 4 and the
+same pinned GE build, the extracted portable binary passed both launches
+of the Windows probe under UMU and both launches under Direct Proton.
+Each pass created new launcher and child reports. The launcher received
+mouse data, the child retained error 87 and the parent saw a successful exit.
+These checks used disposable prefixes and synthetic programs. The offline
+OpenWatch v0.0.15 results above remain the last real launcher test.
+
+To repeat, replace `target/debug/tuxedo` in the commands above with the
+path to the extracted `Tuxedo` binary. The direct probe uses `compat`.
+The ten Rust tests cover data directory selection and the existing
+runtime checks. The mock contract also reopens an older settings tree
+and checks both prefixes. The interrupted-download test exercises a fresh
+XDG directory. The compact home, settings, picker and simulated download
+states were reviewed visually. No live GE download was needed.
+
 ### Remaining release gates
 
 - Verify authenticated game launch in the user's own server session.
   No credentials were entered and no game server connection was tested.
 - Test live installation of the pinned GE asset on a clean system and
-  check the first-run and download screens.
+  check the full download and extraction flow.
 - Review disk space, interruption recovery and other distributions before
   packaging and testing a public alpha. Direct GE outside Steam remains
   unsupported upstream.

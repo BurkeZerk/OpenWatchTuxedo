@@ -1,4 +1,3 @@
-mod art;
 mod picker;
 mod ui;
 use eframe::egui;
@@ -59,9 +58,14 @@ fn main() {
     } else {
         None
     };
+    let penguin =
+        eframe::icon_data::from_png_bytes(include_bytes!("../packaging/openwatch-tuxedo.png"))
+            .expect("Invalid Tuxedo icon");
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([920., 640.])
-        .with_min_inner_size([640., 580.]);
+        .with_icon(penguin.clone())
+        .with_app_id("openwatch-tuxedo")
+        .with_inner_size([600., 388.])
+        .with_min_inner_size([566., 370.]);
     if shot.is_some() {
         viewport = viewport.with_active(false);
         #[cfg(target_os = "windows")]
@@ -75,9 +79,9 @@ fn main() {
         ..Default::default()
     };
     eframe::run_native(
-        "Launchpad",
+        "OpenWatch Tuxedo",
         options,
-        Box::new(move |cc| Ok(Box::new(ui::App::new(&cc.egui_ctx, shot)))),
+        Box::new(move |cc| Ok(Box::new(ui::App::new(&cc.egui_ctx, shot, penguin)))),
     )
-    .expect("Cannot open Launchpad");
+    .expect("Cannot open Tuxedo");
 }

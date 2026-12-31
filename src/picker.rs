@@ -104,11 +104,12 @@ impl Picker {
                 }
             });
             ui.add_space(6.);
-            ui.add(Label::new(RichText::new(self.folder.to_string_lossy()).monospace()).wrap());
+            ui.add(Label::new(RichText::new(self.folder.to_string_lossy()).monospace()).truncate())
+                .on_hover_text(self.folder.to_string_lossy());
             ui.separator();
             ScrollArea::vertical()
                 .id_salt(&self.folder)
-                .max_height(245.)
+                .max_height((ctx.screen_rect().height() - 220.).min(245.))
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     if let Some(e) = &self.error {

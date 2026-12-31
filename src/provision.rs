@@ -91,7 +91,7 @@ pub fn ensure(root: &Path, tx: &Sender<Status>) -> Result<PathBuf, String> {
         .map_err(io_error)?
         .starts_with(root.canonicalize().map_err(io_error)?)
     {
-        return Err("Runtime directory points outside Launchpad's private state.".into());
+        return Err("Runtime directory points outside Tuxedo's private state.".into());
     }
     let stage = staging(parent).map_err(io_error)?;
     let archive = stage.0.join("proton.tar.gz");

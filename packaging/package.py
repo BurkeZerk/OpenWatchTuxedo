@@ -3,13 +3,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, os, shutil, subprocess as sp, json, re
 
+os.umask(0o022)  # Keep directory and notice modes deterministic.
 target = "x86_64-unknown-linux-gnu"
 metadata_no_deps = json.loads(sp.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], text=True))["packages"]
-version = next(p["version"] for p in metadata_no_deps if p["name"] == "launchpad")
-name = f"Launchpad-{version}"
+version = next(p["version"] for p in metadata_no_deps if p["name"] == "tuxedo")
+name = f"Tuxedo-{version}"
 dist = Path("dist").resolve()
 dist.mkdir(exist_ok=True)
-binary = Path("target") / target / "release/launchpad"
+binary = Path("target") / target / "release/tuxedo"
 run = lambda *cmd: sp.check_output(cmd, text=True)
 # Only non-weak entries in the version requirements are mandatory.
 # Rust may probe for optional pidfd functions on glibc 2.39.
@@ -73,21 +74,20 @@ def archive_check(path):
 def packages(tmp):
     portable = tmp / (name+"-Linux-x86_64")
     src = tmp / (name+"-source")
-    copy(binary,portable/"Launchpad")
-    (portable/"Launchpad").chmod(0o755)
+    copy(binary,portable/"Tuxedo")
+    (portable/"Tuxedo").chmod(0o755)
     copy("packaging/START-HERE.txt",portable/"START-HERE.txt")
     copy("LICENSE",portable/"LICENSE")
     copy("packaging/check-host.sh",portable/"check-host.sh")
     (portable/"check-host.sh").chmod(0o755)
     notices(portable/"notices")
-    for rel in ("Cargo.toml Cargo.lock LICENSE README.md MECHANICS.md mechanics.json .gitignore docs/DEVELOPMENT.md tests/provision-failure.sh tests/umu-contract.sh tests/umu-smoke.sh tests/pointer-probe.c "
-                "src/main.rs src/runtime.rs src/provision.rs src/ui.rs src/art.rs src/picker.rs "
-                "pointer/Cargo.toml pointer/build.rs pointer/src/lib.rs pointer/src/mouse.c "
-                "packaging/START-HERE.txt packaging/launchpad-proton.desktop "
-                "packaging/launchpad-proton.svg packaging/package.py packaging/release.sh packaging/check-host.sh packaging/verify-release.py docs/DISTRIBUTION.md .github/workflows/build.yml").split():
-        copy(rel,src/rel)
-    for rel in ("packaging/release.sh", "packaging/check-host.sh", "tests/provision-failure.sh", "tests/umu-contract.sh", "tests/umu-smoke.sh"):
-        (src/rel).chmod(0o755)
+    for rel in Path("packaging/source-files.txt").read_text().splitlines():
+        path = Path(rel)
+        if path.is_absolute() or ".." in path.parts or path.resolve() != Path.cwd() / path:
+            raise SystemExit(f"Unsafe source path: {rel}")
+        copy(path, src / path)
+        if path.suffix == ".sh":
+            (src / path).chmod(0o755)
     out=[]
     for folder in (portable,src):
         for p in folder.rglob("*"):
@@ -97,34 +97,34 @@ def packages(tmp):
         out.append(path)
     data=tmp/"data"
     control=tmp/"control"
-    docs=data/"usr/share/doc/launchpad-proton"
+    docs=data/"usr/share/doc/openwatch-tuxedo"
     control.mkdir()
     shutil.copytree(portable/"notices",docs/"notices")
     copy("LICENSE",docs/"copyright")
     copy("packaging/START-HERE.txt",docs/"README")
-    copy("packaging/launchpad-proton.desktop",data/"usr/share/applications/launchpad-proton.desktop")
-    copy("packaging/launchpad-proton.svg",data/"usr/share/icons/hicolor/scalable/apps/launchpad-proton.svg")
-    exe=data/"usr/bin/launchpad-proton"
+    copy("packaging/openwatch-tuxedo.desktop",data/"usr/share/applications/openwatch-tuxedo.desktop")
+    copy("packaging/openwatch-tuxedo.svg",data/"usr/share/icons/hicolor/scalable/apps/openwatch-tuxedo.svg")
+    exe=data/"usr/bin/openwatch-tuxedo"
     copy(binary,exe)
     exe.chmod(0o755)
     size=sum((p.stat().st_size+1023)//1024 for p in data.rglob("*") if p.is_file())
-    (control/"control").write_text(f"""Package: launchpad-proton
+    (control/"control").write_text(f"""Package: openwatch-tuxedo
 Version: {version}
 Section: games
 Priority: optional
 Architecture: amd64
 Installed-Size: {size}
-Maintainer: Launchpad contributors <launchpad@example.invalid>
+Maintainer: Tuxedo contributors <tuxedo@example.invalid>
 Depends: libc6 (>= 2.34), libgcc-s1, libgl1, libegl1, libx11-6, libxcb1, libxkbcommon0, libxrandr2, libxi6, libxcursor1, libwayland-client0, python3, coreutils, curl, tar, gzip
 Recommends: umu-launcher
-Description: Linux desktop wrapper for the OpenWatch launcher
+Description: OpenWatch Tuxedo compatibility launcher for Linux
  Starts an existing Windows launcher in a private GE-Proton 11-19
  session with mouse compatibility. Supply your own launcher and game.
- Launchpad can install the pinned GE-Proton release. No game files are included.
+ Tuxedo can install the pinned GE-Proton release. No game files are included.
 """)
     (tmp/"debian-binary").write_bytes(b"2.0\n")
     for root in (data,control): tar(root,".",tmp/(root.name+".tar.gz"))
-    deb=f"launchpad-proton_{version}_amd64.deb"
+    deb=f"openwatch-tuxedo_{version}_amd64.deb"
     sp.run(["ar","rcD",deb,"debian-binary","control.tar.gz","data.tar.gz"],cwd=tmp,check=True)
     copy(tmp/deb,dist/deb)
     out.append(dist/deb)

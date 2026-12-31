@@ -6,7 +6,7 @@ missing() { printf 'MISSING: %s\n' "$*"; ok=0; }
 [ "$(uname -m)" = x86_64 ] || missing '64-bit Intel/AMD (x86_64) host'
 glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null || true)
 case "$glibc" in
-    'glibc '*) 
+    'glibc '*)
         version=${glibc#glibc }
         major=${version%%.*}; minor=${version#*.}; minor=${minor%%.*}
         if [ "$major" -lt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -lt 34 ]; }; then
@@ -19,9 +19,6 @@ esac
 for utility in python3 curl tar gzip sha256sum; do
     command -v "$utility" >/dev/null 2>&1 || missing "$utility"
 done
-if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || missing 'Python 3.10 or newer for the portable UMU runner'
-fi
 if command -v umu-run >/dev/null 2>&1; then
     printf 'OK: UMU at %s\n' "$(command -v umu-run)"
 else

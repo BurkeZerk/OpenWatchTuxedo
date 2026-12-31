@@ -1,22 +1,25 @@
-LAUNCHPAD FOR PROTON   /   1.0.0   /   LINUX x86_64
+OPENWATCH TUXEDO   /   0.1.0-alpha.1   /   LINUX x86_64
 
-Launchpad starts the original Windows launcher in GE-Proton and supplies
+Private alpha for trusted testers. Please keep this build private.
+
+Tuxedo starts the original Windows launcher in GE-Proton and supplies
 the mouse information that the launcher expects. The game opens from the
 launcher in the same session.
 
 WHAT YOU NEED
 
-• A 64-bit Intel or AMD Linux desktop with glibc 2.34 or newer, OpenGL,
-  Python 3, curl, GNU tar, gzip, sha256sum and graphics drivers suitable
-  for Proton.
+• A 64-bit Intel or AMD Linux desktop with glibc 2.34 or newer, X11 or
+  Wayland, OpenGL, Python 3, curl, GNU tar, gzip, sha256sum and Vulkan
+  drivers suitable for Proton.
 • Install umu-launcher using your distribution's package manager or
   instructions from https://github.com/Open-Wine-Components/umu-launcher.
-  It supplies the Steam Linux Runtime; first use may download additional
-  runtime files. Direct Proton is available only as an explicit fallback.
+  Tuxedo uses umu-run from your PATH and does not install it. UMU may
+  download the Steam Linux Runtime on first use. Direct Proton is available
+  as an explicit fallback.
 • Your own OpenWatchLauncher.exe with its original data folder, the
   matching game files and a server account. Tested with launcher v0.0.15.
-• Launchpad needs GE-Proton11-19-x86_64. If you don't already have it,
-  Launchpad can download and verify the official release (599 MB).
+• Tuxedo needs GE-Proton11-19-x86_64. If you don't already have it,
+  Tuxedo can download and verify the official release (599 MB).
   Allow several GB of free space for extraction and the private prefix.
   No Steam library or existing Proton release is modified.
   Other GE builds, even newer ones, are not compatible with this fix.
@@ -27,10 +30,11 @@ It does not install packages or modify your computer.
 GET STARTED
 
 1. Portable archive — extract the entire archive. Open the extracted folder
-   and double-click Launchpad. If needed, right-click Launchpad, open
-   Properties > Permissions, and allow running it as a program.
+   and double-click Tuxedo or run ./Tuxedo in a terminal.
+   If needed, right-click Tuxedo, open Properties > Permissions and
+   allow running it as a program.
    Debian or Ubuntu — if you chose the .deb instead, install it with your
-   software manager and open Launchpad for Proton from the Games menu.
+   software manager and open OpenWatch Tuxedo from the Games menu.
    Only one package is needed.
 
 2. Choose Settings if anything is missing. Browse to OpenWatchLauncher.exe.
@@ -41,9 +45,10 @@ GET STARTED
 
 3. Select Launch with UMU, or Install & launch if Proton is missing.
    The latter downloads and verifies the pinned release. The first start
-   prepares a private Windows environment and can take a little longer. Choose a server and sign in
-   inside the Windows window. If it asks for the game, switch back to
-   Launchpad, use Copy path, then paste into the Windows file picker.
+   prepares a private Windows environment and can take a little longer.
+   Choose a server and sign in inside the Windows launcher. If it asks
+   for the game, switch back to Tuxedo, use Copy path, then paste into
+   the Windows file picker.
    Press Play inside the original launcher.
 
 IF SOMETHING GOES WRONG
@@ -60,15 +65,20 @@ IF SOMETHING GOES WRONG
   launcher and mouse input. Authenticated gameplay remains untested.
 • If a game is on another drive, use Drives in the picker. Check /media,
   /run/media or /mnt. The game folder must be accessible to your user.
-• Launchpad is a Linux desktop app. It looks in native, Flatpak and Snap
+• Tuxedo is a Linux desktop app. It looks in native, Flatpak and Snap
   Steam locations. It still needs host graphics libraries and Python 3.
 • The helper is designed for a mouse. It does not emulate touch or a pen.
 
 PRIVACY AND REMOVAL
 
-Settings, managed Proton, and the Windows environment stay in your own data directory,
-normally ~/.local/share/launchpad-proton. A custom XDG_DATA_HOME is
-respected. Removing the portable folder or uninstalling the package
+New installations store settings, managed Proton and Windows environments
+in ~/.local/share/openwatch-tuxedo or $XDG_DATA_HOME/openwatch-tuxedo.
+If only the older launchpad-proton folder has settings, a prefix or a
+managed installation, Tuxedo keeps using that folder in place. If both
+are populated, it uses openwatch-tuxedo. UMU uses compat-umu and Direct
+Proton uses compat inside that folder.
+
+Removing the portable folder or uninstalling the package
 leaves this data intact. Keep it private, as it can contain sign-ins.
 Share the original release archive or installer only. No game, launcher,
 Proton build, Windows settings or account information is bundled.

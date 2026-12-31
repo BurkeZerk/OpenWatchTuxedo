@@ -20,12 +20,31 @@ pub fn state() -> PathBuf {
     #[cfg(debug_assertions)]
     if let Ok(exe) = env::current_exe() {
         if let Some(root) = exe.ancestors().nth(3) {
-            if root.join("Cargo.toml").is_file() && root.join("target/debug/launchpad") == exe {
+            if root.join("Cargo.toml").is_file() && root.join("target/debug/tuxedo") == exe {
                 return root.join(".session");
             }
         }
     }
-    data_home().join("launchpad-proton")
+    // Keep the lock, settings, managed runtime and both prefixes together
+    // throughout the process, even while the first prefix is being created.
+    static ROOT_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    ROOT_DIR.get_or_init(|| user_state(&data_home())).clone()
+}
+fn user_state(data: &Path) -> PathBuf {
+    let current = data.join("openwatch-tuxedo");
+    let legacy = data.join("launchpad-proton");
+    let populated = |root: &Path| {
+        root.join("settings.json").is_file()
+            || [Backend::Umu, Backend::Direct]
+                .iter()
+                .any(|b| root.join(b.folder()).is_dir())
+            || crate::provision::installed(&crate::provision::managed(root))
+    };
+    if !populated(&current) && populated(&legacy) {
+        legacy
+    } else {
+        current
+    }
 }
 fn data_home() -> PathBuf {
     env::var_os("XDG_DATA_HOME")
@@ -388,7 +407,7 @@ impl Setup {
             .map_err(|_| "A session is already running. Close that launcher first.".to_owned())?;
         if self.needs_runtime() {
             if !permit_download {
-                return Err("GE-Proton 11-19 is missing. Open Launchpad and choose Install & launch, or run --launch --install-runtime to approve the download.".into());
+                return Err("GE-Proton 11-19 is missing. Open Tuxedo and choose Install & launch, or run --launch --install-runtime to approve the download.".into());
             }
             crate::provision::ensure(&state(), tx)?;
             let _ = tx.send(Status::Preparing);
@@ -447,7 +466,7 @@ fn within(path: &Path, root: &Path) -> Result<(), String> {
         .map_err(problem)?
         .starts_with(root.canonicalize().map_err(problem)?)
     {
-        return Err("A private session path points outside Launchpad's data directory.".into());
+        return Err("A private session path points outside Tuxedo's data directory.".into());
     }
     Ok(())
 }
@@ -518,6 +537,27 @@ fn mouse_edition(mut b: Vec<u8>) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn existing_user_state_is_reused_in_place() {
+        let data = Path::new(ROOT)
+            .join("target")
+            .join(format!("state-{}", std::process::id()));
+        let current = data.join("openwatch-tuxedo");
+        let legacy = data.join("launchpad-proton");
+        fs::create_dir_all(&legacy).unwrap();
+        assert_eq!(user_state(&data), current);
+        fs::create_dir(&current).unwrap();
+        for prefix in ["compat", "compat-umu"] {
+            fs::create_dir(legacy.join(prefix)).unwrap();
+            assert_eq!(user_state(&data), legacy);
+            fs::remove_dir(legacy.join(prefix)).unwrap();
+        }
+        fs::write(legacy.join("settings.json"), b"{}").unwrap();
+        assert_eq!(user_state(&data), legacy);
+        fs::write(current.join("settings.json"), b"{}").unwrap();
+        assert_eq!(user_state(&data), current);
+        fs::remove_dir_all(data).unwrap();
+    }
     #[test]
     fn detects_versioned_folder_and_flatpak() {
         let temp = Path::new(ROOT)

@@ -1,20 +1,25 @@
-# Distribution plan
+# OpenWatch Tuxedo 0.1.0-alpha.1
 
-Tuxedo is a temporary desktop compatibility wrapper, not a distribution of
-the game or Windows launcher. Keep distribution small and independent of Steam.
+This private alpha is for trusted community testers only. Supply your own
+Windows launcher, data folder and game. Keep account data and logs private.
 
 ## Release artifacts
 
-- One x86_64 Linux portable tar.gz (primary; extract and run, no root).
-- One amd64 Debian package (convenience, same binary).
-- One source tar.gz and SHA256SUMS.
+- `Tuxedo-0.1.0-alpha.1-Linux-x86_64.tar.gz` contains the portable app.
+- `openwatch-tuxedo_0.1.0-alpha.1_amd64.deb` installs the same executable as
+  `/usr/bin/openwatch-tuxedo` with a Games menu entry.
+- `Tuxedo-0.1.0-alpha.1-source.tar.gz` contains the build inputs and tests.
+- `SHA256SUMS` covers all three packages.
 
-The names are still Launchpad until the public release version/branding is set.
-Do not publish pre-validation builds. GitHub Actions builds candidates in an
-Ubuntu 22.04 container, not on the latest host OS; the existing glibc 2.34
-maximum ABI gate remains mandatory. A build against this target is not proof
-of runtime compatibility. The build requires native Rust/C and MinGW-w64.
-The release workflow must pass before using its artifacts.
+Build from the repository root with `bash packaging/release.sh`. The script
+checks the glibc 2.34 ceiling, builds from an explicit allowlist and runs
+`python3 packaging/verify-release.py`. Run `(cd dist && sha256sum -c SHA256SUMS)`
+to verify all downloads together. Extract the portable tarball outside
+`dist` and follow `START-HERE.txt`. Distribute only the original packages.
+
+The CI workflow builds candidates inside Ubuntu 22.04 with Rust 1.101.0
+and MinGW-w64. Passing the glibc check alone cannot establish compatibility
+with every distribution. The workflow does not publish a release.
 
 ## Host envelope
 
@@ -25,24 +30,11 @@ A portable archive does not ship glibc, kernel support, GPU drivers, or UMU's
 container runtime. Alpine/musl, ARM, and older glibc are not first-release targets.
 Run `./check-host.sh` in the extracted directory for basic diagnostics.
 
-## Next: managed UMU fallback
-
-Prefer a compatible installed umu-run. If absent, offer a user-approved
-download of the official zipapp (Python 3.10+). Keep it in the app's private
-XDG data directory, versioned and separate from the Proton runtime. Never
-install a system package or modify user PATH automatically. Verify digest,
-stage extraction, and commit atomically, just as with the pinned GE release.
-Resolve the private executable explicitly in the app. Do not distribute the
-UMU code in our own archive; let upstream provide it.
-
-Candidate upstream artifact, pending integration/live testing:
-- https://github.com/Open-Wine-Components/umu-launcher/releases/download/1.4.4/umu-launcher-1.4.4-zipapp.tar
-- SHA256: eb590691841f7fad3fc3ad8fd5db4ccb87849fe7948e62b28ece7a4ee48cc851
-- Size: 430080 bytes; executable archive member: umu/umu-run
-
-Validate with a private data directory on a machine without system UMU. UMU
-must still manage its own runtime; do not claim a completely offline install.
-Keep existing user-selected Direct Proton fallback, separate from UMU.
+Install umu-launcher separately and make sure `umu-run` is on PATH.
+Tuxedo does not provision UMU. UMU may download Steam Linux Runtime 4.
+The pinned GE-Proton11-19-x86_64 build can be selected locally or installed
+with explicit approval. Direct Proton remains an unsupported fallback with
+a separate prefix.
 
 ## Before any public release
 

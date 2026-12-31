@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Launchpad for Proton
+Name=OpenWatch Tuxedo
 Comment=Run the Windows launcher and game with a mouse compatibility fix
-Icon=launchpad-proton
-Exec=launchpad-proton
+Icon=openwatch-tuxedo
+Exec=openwatch-tuxedo
 Terminal=false
 Categories=Game;
 StartupNotify=false
