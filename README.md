@@ -16,7 +16,7 @@ Use `--launch` to start with saved options (add `--install-runtime` to explicitl
 
 ## Creating distributions
 
-Run `bash packaging/release.sh` on a build system with Python 3.11+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set LAUNCHPAD_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. Release outputs and SHA256SUMS are in dist.
+Run `bash packaging/release.sh` on a build system with Python 3.10+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set LAUNCHPAD_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. Release outputs and SHA256SUMS are in dist.
 
 ## Scope and testing
 
@@ -25,3 +25,6 @@ See [the compatibility notes](MECHANICS.md) for the original behavior and the ex
 The UMU backend initializes its own prefix through UMU before reapplying the shim, then uses the same prefix and pinned Proton for the actual application. The direct fallback uses the previous prefix (`compat`), not the new UMU prefix (`compat-umu`), so switching backends will not modify the previous sign-in environment. Direct Proton outside Steam is unsupported upstream. UMU live validation is still pending; the automated backend contract tests use a mock runner. A private `session.log` in the selected compatibility directory records runner output for troubleshooting; inspect and redact it before sharing. The offline launcher test covered server selection, mouse movement, clicks and drag input. Playing on a server requires a personal login. Other Linux distributions and game builds may behave differently.
 
 The wrapper's source is provided under the MIT license. Third-party components retain their respective licenses.
+
+See [the distribution plan](docs/DISTRIBUTION.md) for the target host envelope,
+release candidate workflow, and clean-install testing checklist.

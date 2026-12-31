@@ -21,6 +21,9 @@ WHAT YOU NEED
   No Steam library or existing Proton release is modified.
   Other GE builds, even newer ones, are not compatible with this fix.
 
+For basic host diagnostics, run ./check-host.sh from the extracted folder.
+It does not install packages or modify your computer.
+
 GET STARTED
 
 1. Portable archive — extract the entire archive. Open the extracted folder
