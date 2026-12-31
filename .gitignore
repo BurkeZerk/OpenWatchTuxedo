@@ -1,0 +1,9 @@
+/target/
+/.session/
+/.toolchain/
+/dist/
+/lab/
+/shots/
+*.log
+__pycache__/
+*.pyc

@@ -8,7 +8,7 @@ use std::{
     sync::mpsc::Sender,
 };
 pub const GE: &str = "GE-Proton11-19-x86_64";
-const DLL: &str = "files/lib/wine/x86_64-windows/user32.dll";
+pub const DLL: &str = "files/lib/wine/x86_64-windows/user32.dll";
 const BUILD: &str = "41e45c7603c33c813abd3af18285f816476f35f02f4ce8847943aa58e8b0f5f8";
 use pointer_helper::MOUSE;
 #[cfg(test)]
@@ -167,6 +167,9 @@ fn atomic(path: &Path, data: &[u8]) -> io::Result<()> {
 }
 pub enum Status {
     Preparing,
+    Downloading(u64),
+    Verifying,
+    Extracting,
     Opening,
     Running,
     Done,
@@ -187,7 +190,15 @@ impl Setup {
         )
     }
     pub fn proton(&self) -> PathBuf {
-        ge_folder(&self.steam)
+        let selected = ge_folder(&self.steam);
+        if self.steam.is_absolute() && crate::provision::installed(&selected) {
+            selected
+        } else {
+            crate::provision::managed(&state())
+        }
+    }
+    pub fn needs_runtime(&self) -> bool {
+        !crate::provision::installed(&self.proton())
     }
     pub fn check(&self) -> Result<(), String> {
         if !self.launcher.is_absolute()
@@ -204,13 +215,9 @@ impl Setup {
         {
             return Err("The launcher needs its original data folder beside it.".into());
         }
-        if !self.steam.is_absolute()
-            || !self.proton().join("proton").is_file()
-            || !self.proton().join(DLL).is_file()
-        {
+        if !self.steam.as_os_str().is_empty() && !self.steam.is_absolute() {
             return Err(
-                "Choose the Steam folder or the extracted GE-Proton 11-19 folder in Settings."
-                    .into(),
+                "Choose an absolute Steam or Proton folder, or clear the optional field.".into(),
             );
         }
         Ok(())
@@ -221,7 +228,7 @@ impl Setup {
     fn command(&self) -> Command {
         let proton = self.proton();
         let mut c = Command::new(proton.join("proton"));
-        let steam = if self.steam == proton {
+        let steam = if self.steam == proton || proton == crate::provision::managed(&state()) {
             if let Some(dir) = proton
                 .parent()
                 .filter(|p| p.ends_with("compatibilitytools.d"))
@@ -261,7 +268,7 @@ impl Setup {
             .env("PROTON_USE_WAYLAND", wayland);
         c
     }
-    pub fn launch(&self, tx: &Sender<Status>) -> Result<(), String> {
+    pub fn launch(&self, tx: &Sender<Status>, permit_download: bool) -> Result<(), String> {
         self.check()?;
         ensure_state().map_err(problem)?;
         let root = state().join("compat");
@@ -274,6 +281,13 @@ impl Setup {
             .map_err(problem)?;
         lock.try_lock()
             .map_err(|_| "A session is already running. Close that launcher first.".to_owned())?;
+        if self.needs_runtime() {
+            if !permit_download {
+                return Err("GE-Proton 11-19 is missing. Open Launchpad and choose Install & launch, or run --launch --install-runtime to approve the download.".into());
+            }
+            crate::provision::ensure(&state(), tx)?;
+            let _ = tx.send(Status::Preparing);
+        }
         let dll = mouse_edition(fs::read(self.proton().join(DLL)).map_err(problem)?)?;
         let system = root.join("pfx/drive_c/windows/system32");
         let user = system.join("user32.dll");
@@ -332,13 +346,13 @@ fn problem(e: io::Error) -> String {
 
 // This layout is specific to GE 11-19. Verify the entire in-memory input
 // before using its export and section offsets. Do not guess on other versions.
-fn mouse_edition(mut b: Vec<u8>) -> Result<Vec<u8>, String> {
+pub fn verify_build(b: &[u8]) -> Result<(), String> {
     let mut sum = Command::new("sha256sum")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(problem)?;
-    sum.stdin.take().unwrap().write_all(&b).map_err(problem)?;
+    sum.stdin.take().unwrap().write_all(b).map_err(problem)?;
     let hash = sum.wait_with_output().map_err(problem)?;
     if !hash.status.success() || !hash.stdout.starts_with(BUILD.as_bytes()) {
         return Err(
@@ -346,6 +360,10 @@ fn mouse_edition(mut b: Vec<u8>) -> Result<Vec<u8>, String> {
                 .into(),
         );
     }
+    Ok(())
+}
+fn mouse_edition(mut b: Vec<u8>) -> Result<Vec<u8>, String> {
+    verify_build(&b)?;
     // Mark the private library as a native build so Wine uses this file.
     // Extend .edata with one standard forwarded export, leaving code intact.
     b[64..80].copy_from_slice(b"Wine mouse build");

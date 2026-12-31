@@ -21,7 +21,7 @@ impl Field {
         match self {
             Self::Launcher => "OpenWatchLauncher.exe",
             Self::Game => "Overwatch.exe",
-            Self::Proton => "Steam or GE-Proton 11-19 folder",
+            Self::Proton => "Steam or GE-Proton 11-19 folder (optional)",
         }
     }
 }

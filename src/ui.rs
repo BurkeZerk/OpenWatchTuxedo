@@ -220,7 +220,7 @@ impl App {
             message: String::new(),
         }
     }
-    fn start(&mut self, ctx: &Context) {
+    fn start(&mut self, ctx: &Context, permit_download: bool) {
         if self.rx.is_some() || self.shot.is_some() {
             return;
         }
@@ -230,7 +230,7 @@ impl App {
         self.status = Status::Preparing;
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let result = opts.launch(&tx);
+            let result = opts.launch(&tx, permit_download);
             let _ = tx.send(match result {
                 Ok(()) => Status::Done,
                 Err(msg) => Status::Error(msg),
@@ -285,6 +285,7 @@ impl App {
             self.message.clear();
         }
         let issue = self.opts.check().err();
+        let needs_runtime = self.opts.needs_runtime();
         let error = if let Status::Error(s) = &self.status {
             Some(s.clone())
         } else {
@@ -323,8 +324,12 @@ impl App {
         let y = hero.center().y;
         let (state, dot, btn) = match self.status {
             Status::Preparing => ("PREPARING PROTON", GOLD, "Preparing…"),
+            Status::Downloading(_) => ("DOWNLOADING GE-PROTON", GOLD, "Downloading…"),
+            Status::Verifying => ("VERIFYING DOWNLOAD", GOLD, "Verifying…"),
+            Status::Extracting => ("INSTALLING GE-PROTON", GOLD, "Installing…"),
             Status::Opening => ("STARTING", GOLD, "Opening…"),
             Status::Running => ("SESSION ACTIVE", GOOD, "Running"),
+            _ if needs_runtime => ("INSTALLATION REQUIRED", GOLD, "Install & launch"),
             _ if error.is_some() => ("CHECK SETUP", GOLD, "Launch with Proton"),
             _ => ("READY TO LAUNCH", GOOD, "Launch with Proton"),
         };
@@ -339,16 +344,23 @@ impl App {
             WHITE,
             true,
         );
+        let description = match self.status {
+            Status::Downloading(bytes) => format!(
+                "Downloading Proton: {:.0} / {:.0} MB",
+                bytes as f64 / 1_000_000.,
+                crate::provision::ARCHIVE_BYTES as f64 / 1_000_000.
+            ),
+            Status::Verifying => "Checking the official release checksum.".into(),
+            Status::Extracting => "Installing Proton in your private data folder.".into(),
+            _ if needs_runtime && !busy => "Install GE-Proton once (599 MB download).".into(),
+            _ if busy => "Keep the Windows launcher open while you play.".into(),
+            _ if w < 760. => "One Proton session for both apps.".into(),
+            _ => "Run the launcher and game in one Proton session.".into(),
+        };
         label(
             &p,
             at(x, y + 4.),
-            if busy {
-                "Keep the Windows launcher open while you play."
-            } else if w < 760. {
-                "One Proton session for both apps."
-            } else {
-                "Run the launcher and game in one Proton session."
-            },
+            &description,
             if w < 760. { 14. } else { 16. },
             Color32::from_gray(202),
             false,
@@ -369,7 +381,7 @@ impl App {
             if issue.is_some() {
                 self.settings = Some(self.opts.clone())
             } else {
-                self.start(ui.ctx())
+                self.start(ui.ctx(), needs_runtime)
             }
         }
         let top = hero.bottom() - origin.y + 26.;
@@ -449,7 +461,7 @@ impl App {
                     ui.ctx().request_repaint_after(Duration::from_secs(2));
                 }
             } else if i == 2 {
-                if issue.is_none() {
+                if issue.is_none() && !needs_runtime {
                     icon(&p, at(w - margin - 98., cy), "check", GOOD);
                     label(&p, at(w - margin - 82., cy), "Enabled", 14., GOOD, true);
                 } else {
@@ -466,7 +478,11 @@ impl App {
                 p.text(
                     at(w - margin - 22., cy),
                     Align2::RIGHT_CENTER,
-                    "GE-Proton 11-19",
+                    if needs_runtime {
+                        "Proton missing"
+                    } else {
+                        "GE-Proton 11-19"
+                    },
                     FontId::proportional(14.),
                     DIM,
                 );
@@ -499,7 +515,7 @@ impl App {
             ui.set_width(514.);
             ui.spacing_mut().item_spacing.y=9.;
             ui.heading("Session settings");
-            ui.label("Choose the original launcher and a compatible Proton installation.");
+            ui.label("Choose the original launcher. Proton can be installed automatically.");
             for field in [Field::Launcher,Field::Proton,Field::Game]{
                 ui.add_space(2.);
                 let title=if field==Field::Game{"Overwatch.exe  (optional, for Copy path)"}else{field.name()};
@@ -519,7 +535,7 @@ impl App {
             }
             ui.add_space(4.);
             if self.message.is_empty(){
-                ui.label("Use the standard x86_64 build of GE-Proton 11-19. The mouse fix runs in a private copy and leaves Steam unchanged.");
+                ui.label("The Steam/Proton field is optional. Launchpad can download the verified x86_64 GE-Proton 11-19 release (599 MB). Steam's files are left unchanged.");
             }else{ui.colored_label(GOLD,&self.message);}
             ui.separator();
             ui.horizontal(|ui|{
