@@ -1,0 +1,60 @@
+LAUNCHPAD FOR PROTON   /   1.0.0   /   LINUX x86_64
+
+Launchpad starts the original Windows launcher in GE-Proton and supplies
+the mouse information that the launcher expects. The game opens from the
+launcher in the same session.
+
+WHAT YOU NEED
+
+• A 64-bit Intel or AMD Linux desktop with glibc 2.34 or newer, OpenGL,
+  Python 3, sha256sum and graphics drivers suitable for Proton.
+• Your own OpenWatchLauncher.exe with its original data folder, the
+  matching game files and a server account. Tested with launcher v0.0.15.
+• The standard GE-Proton11-19-x86_64 release. The mouse fix checks the
+  exact user32.dll before use. Other builds, even newer ones, can differ.
+  GE-Proton releases are at https://github.com/GloriousEggroll/proton-ge-custom/releases
+  Find GE-Proton11-19, download the standard x86_64 archive, and extract
+  it in your user account. If it is already in Steam, keep it there.
+
+GET STARTED
+
+1. Portable archive — extract the entire archive. Open the extracted folder
+   and double-click Launchpad. If needed, right-click Launchpad, open
+   Properties > Permissions, and allow running it as a program.
+   Debian or Ubuntu — if you chose the .deb instead, install it with your
+   software manager and open Launchpad for Proton from the Games menu.
+   Only one package is needed.
+
+2. Choose Settings if anything is missing. Browse to OpenWatchLauncher.exe.
+   Then choose your Steam folder or open the extracted GE-Proton folder
+   containing the file called proton and choose Use this folder. Select
+   Show hidden folders if needed. Choosing Overwatch.exe is optional.
+   Save settings.
+
+3. Select Launch with Proton. The first start prepares a private Windows
+   environment and can take a little longer. Choose a server and sign in
+   inside the Windows window. If it asks for the game, switch back to
+   Launchpad, use Copy path, then paste into the Windows file picker.
+   Press Play inside the original launcher.
+
+IF SOMETHING GOES WRONG
+
+• If the launcher is missing, keep its data folder beside the executable.
+• If the build check fails, confirm you have GE-Proton11-19-x86_64.
+  This wrapper runs GE directly. Steam does not need to be running.
+• If a game is on another drive, use Drives in the picker. Check /media,
+  /run/media or /mnt. The game folder must be accessible to your user.
+• Launchpad is a Linux desktop app. It looks in native, Flatpak and Snap
+  Steam locations. It still needs host graphics libraries and Python 3.
+• The helper is designed for a mouse. It does not emulate touch or a pen.
+
+PRIVACY AND REMOVAL
+
+Settings and the Windows environment stay in your own data directory,
+normally ~/.local/share/launchpad-proton. A custom XDG_DATA_HOME is
+respected. Removing the portable folder or uninstalling the package
+leaves this data intact. Keep it private, as it can contain sign-ins.
+Share the original release archive or installer only. No game, launcher,
+Proton build, Windows settings or account information is bundled.
+
+Independent community wrapper. Third-party software is provided separately.

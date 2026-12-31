@@ -1,0 +1,19 @@
+[package]
+name = "launchpad"
+version = "1.0.0"
+license = "MIT"
+edition = "2021"
+
+[dependencies]
+pointer-helper = { path = "pointer" }
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true
+codegen-units = 8

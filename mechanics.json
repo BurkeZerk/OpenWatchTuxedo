@@ -1,0 +1,22 @@
+{
+ "version":1,
+ "values":[
+  {"name":"Window width","group":"Window","value":920,"unit":"dp","source":"main.(*launcherUI).loop 0x1408d9da0"},
+  {"name":"Window height","group":"Window","value":640,"unit":"dp","source":"main.(*launcherUI).loop 0x1408d9da0"},
+  {"name":"Minimum width","group":"Window","value":640,"unit":"dp","source":"main.(*launcherUI).loop 0x1408d9da0"},
+  {"name":"Minimum height","group":"Window","value":580,"unit":"dp","source":"main.(*launcherUI).loop 0x1408d9da0"},
+  {"name":"Launcher instances","group":"Session","value":1,"source":"main.launcherMutex 0x1408d8b80"},
+  {"name":"Launch arguments","group":"Session","value":"none","source":"main.main 0x1408d86c0"},
+  {"name":"Require sign-in before play","group":"Session","value":true,"source":"main.(*launcherUI).readyToPlay 0x1408dcb20 and playGame 0x1408dcc60"},
+  {"name":"Game executable","group":"Session","value":"Overwatch.exe","source":"main.launcherGameArgs 0x1408d8260 and JOIN.txt"},
+  {"name":"Game version","group":"Session","value":"1.74.0.0.104319","source":"launcher pack README.txt"},
+  {"name":"Game owner","group":"Session","value":"launcher","source":"playGame.func1 0x1408f46e0, runJoinWithContent 0x1408bc680, waitForGame 0x1408de6c0"},
+  {"name":"Pointer messages","group":"Mouse","value":"0x245,0x246,0x247,0x24c","source":"gioui.org/app.windowProc 0x140886b40"},
+  {"name":"Pointer ID mask","group":"Mouse","value":65535,"source":"windowProc 0x140886b40 calls GetPointerInfo 0x1407438c0"},
+  {"name":"Pointer failure stops UI","group":"Mouse","value":true,"source":"windowProc 0x1408889b5 and GE 11-19 error trace"},
+  {"name":"Button pairs","group":"Mouse","value":5,"source":"windowProc 0x140886b40 change types 1 through 10"},
+  {"name":"Proton build","group":"Compatibility","value":"GE-Proton11-19-x86_64","source":"installed version file and offline pointer test"},
+  {"name":"Proton action","group":"Compatibility","value":"waitforexitandrun","source":"GE-Proton11-19 proton script line 3253"},
+  {"name":"Proton mouse export","group":"Compatibility","value":1866,"source":"GE 11-19 x64 user32.dll GetPointerInfo 0x180031350, export 1502 + 364"}
+ ]
+}
