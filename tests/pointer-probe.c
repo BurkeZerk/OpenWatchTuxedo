@@ -8,37 +8,46 @@
 int wmain(void) {
     WCHAR path[32768];
     DWORD len = GetModuleFileNameW(NULL, path, 32768);
-    if (len == 0 || len >= 32768) return 10;
+    if (len == 0 || len + wcslen(L".result") >= 32768) return 10;
     WCHAR *base = wcsrchr(path, L'\\');
     if (!base) return 11;
     ++base;
+    BOOL child = !_wcsicmp(base, L"ProbeChild.exe");
+    if (!child && _wcsicmp(base, L"OpenWatchLauncher.exe")) return 18;
+
+    // GE's umu.exe starts us in a new console without inherited handles.
+    // Report beside each probe image, independent of stdout and the Wine cwd.
+    wcscpy(path + len, L".result");
+    FILE *report = _wfopen(path, L"wb");
+    if (!report) return 16;
+    path[len] = L'\0';
+    setvbuf(report, NULL, _IONBF, 0);
+    if (!GetModuleHandleW(L"padmouse.dll")) {
+        fprintf(report, "FAIL: padmouse.dll not loaded\n");
+        return 17;
+    }
     POINTER_INFO info;
     SetLastError(0);
     BOOL ok = GetPointerInfo(1, &info);
-    if (!_wcsicmp(base, L"ProbeChild.exe")) {
-        if (ok || GetLastError() != ERROR_INVALID_PARAMETER) {
-            fprintf(stderr, "FAIL: non-launcher GetPointerInfo semantics changed\n");
+    DWORD error = GetLastError();
+    if (child) {
+        if (ok || error != ERROR_INVALID_PARAMETER) {
+            fprintf(report, "FAIL: child GetPointerInfo returned %d, error %lu\n", ok, error);
             return 12;
         }
-        puts("PASS: child preserved original pointer failure");
+        fprintf(report, "PASS: child preserved original pointer failure\n");
         return 0;
     }
     if (!ok || info.pointerType != PT_MOUSE || info.pointerId != 1) {
-        fprintf(stderr, "FAIL: launcher shim was not loaded (GetLastError=%lu)\n",
-                (unsigned long)GetLastError());
+        fprintf(report, "FAIL: launcher pointer data (GetLastError=%lu)\n", error);
         return 13;
     }
-    puts("PASS: launcher GetPointerInfo returned mouse data");
-    fflush(stdout);
+    fprintf(report, "PASS: launcher GetPointerInfo returned mouse data\n");
     wcscpy(base, L"ProbeChild.exe");  // child is shorter than the original file name
     STARTUPINFOW si = { .cb = sizeof(si) };
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
-    si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     PROCESS_INFORMATION pi = {0};
-    if (!CreateProcessW(path, NULL, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
-        fprintf(stderr, "FAIL: child launch (%lu)\n", (unsigned long)GetLastError());
+    if (!CreateProcessW(path, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        fprintf(report, "FAIL: child launch (%lu)\n", (unsigned long)GetLastError());
         return 14;
     }
     DWORD wait = WaitForSingleObject(pi.hProcess, 30000);
@@ -46,7 +55,10 @@ int wmain(void) {
     if (wait == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    if (code != 0) return (int)code;
-    puts("PASS: child returned successfully in the same session");
+    if (code != 0) {
+        fprintf(report, "FAIL: child wait=%lu exit=%lu\n", wait, code);
+        return 15;
+    }
+    fprintf(report, "PASS: child returned successfully in the same session\n");
     return 0;
 }

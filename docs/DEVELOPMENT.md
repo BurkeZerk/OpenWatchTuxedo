@@ -40,20 +40,6 @@ to overwrite an incomplete managed runtime. The CLI integration test uses
 a simulated interrupted download and an isolated fake OpenWatch folder;
 it checks download approval and cleanup without network traffic.
 
-### Remaining release gates
-
-- Successful live download/extraction of the pinned asset on a clean system.
-- Visual check of first-run and download states. The current execution sandbox
-  cannot connect to a Wayland compositor.
-- Validate the live UMU backend with the supplied Windows probe, then with
-  OpenWatch. Direct GE use outside Steam is unsupported upstream.
-- Reconfirm mouse movement, clicks, drags and normal exit on the changed build.
-- Verify authenticated game launch on the user's own server session.
-- Review install destination, disk requirements, interruption recovery,
-  and error handling on additional distributions.
-- Package and test a public alpha; publish only when the above results are
-  accurately documented.
-
 ## LP-02 — UMU integration candidate
 
 Branch: `lp-02-umu`. UMU is the default backend; the original direct path is
@@ -70,35 +56,82 @@ patch between these two UMU calls and prevents a second runtime update during
 launch. The original GE build specifies required-tool app ID 4183110
 (Steam Runtime 4). See the [UMU manual](https://github.com/Open-Wine-Components/umu-launcher/blob/main/docs/umu.1.scd).
 
-Test results:
-- Nine Rust unit tests pass.
-- Simulated interrupted-download test passes.
-- `tests/umu-contract.sh` passes using the real pinned GE DLL and a mocked
-  UMU runner: first and repeat sessions, spaces in paths, prefix refresh
-  simulation, environment isolation and private logging. Original DLL and
-  prior direct prefix are unchanged.
-- `tests/pointer-probe.c` cross-compiles successfully.
-- A real UMU preparation attempt with copied runtime files failed before
-  entering the container: this sandbox denies the Python IPv4 UDP socket
-  that UMU opens to probe connectivity. This is **not** an OpenWatch result.
+### Why the original smoke test failed
 
-### Required host test
+At checkpoint `aa26240`, the test looked for Windows console output in
+`session.log`. On this host, GE handles the absolute Linux path by running
+`umu.exe`. A repeat of the original test with `WINEDEBUG=+process,+loaddll`
+showed `CreateProcessInternalW` starting the launcher with `inherit 0` and
+flags `0x410` (including `CREATE_NEW_CONSOLE`). The Windows program's
+stdout did not reach the runner log. Both probe processes loaded native
+`user32.dll` and `padmouse.dll` and exited with code 0. The first `grep`
+then failed and the shell stopped before pass two.
 
-From the source directory, using a built executable and the installed GE:
+GE's `get_validated_steamapps_parent` emits “unable to use parent for game
+drive” when it cannot promote the library path to a Steam library parent.
+It returns the original path in that case. Here `dosdevices/s:` pointed
+to `/tmp`, `getcompatpath` returned the expected path on S:, and Wine
+loaded both executables there. Successful runs still emit the warning.
+
+The fix is confined to the test harness. Each Windows process checks that
+`padmouse.dll` is loaded and writes an independent report beside its image
+using `GetModuleFileNameW`. The parent starts the child with `CreateProcessW`
+without inheriting handles and waits up to 30 seconds for a zero exit.
+The shell checks both reports and moves them aside before the next pass.
+The launch verbs, path handling, DLL override and mouse helper are unchanged.
+
+### Reproduce on a Linux desktop
+
+Use the installed GE build and a host that permits UMU's connectivity check
+and Steam Runtime container. A restricted sandbox can fail before Wine starts.
 
 ```sh
-bash tests/umu-smoke.sh target/debug/launchpad     "$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-19-x86_64"
+cargo build --locked
+ge="$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-19-x86_64"
+bash tests/umu-contract.sh target/debug/launchpad "$ge"
+bash tests/umu-smoke.sh target/debug/launchpad "$ge"
 ```
 
-This creates a disposable Windows prefix, uses the host's UMU runtime cache
-(no update if the runtime is installed), and starts a synthetic
-OpenWatchLauncher.exe that exercises the mouse helper. It then opens a
-synthetic child executable to check the helper does not change other
-programs' original pointer behaviour. It repeats the test in the same
-temporary prefix. The temporary directory and private log are retained for
-inspection. It never uses the installed game or a server account.
-A missing UMU runtime may still require initial installation/network access.
+The contract test mocks UMU. The smoke test uses the host runtime cache
+with updates disabled. A missing runtime may require a download. It creates
+a disposable prefix and synthetic executables, without opening the game or
+using an account. The printed temporary directory contains
+`launcher-{1,2}.result`, `child-{1,2}.result` and `session-{1,2}.log` on
+success. On failure, inspect the current `install/*.result` files and
+`data/launchpad-proton/compat-umu/session.log`. Keep these files private.
+For process and DLL diagnostics, prefix the synthetic test command with
+`WINEDEBUG=+process,+loaddll`.
 
-Passing the probe is necessary but not sufficient. Afterward, launch the
-actual OpenWatch launcher offline and check pointer entry, selection, drag,
-normal close, repeat launch, then authenticated gameplay when ready.
+### Host results on 2026-12-30
+
+CachyOS x86_64, UMU 1.4.3, Steam Runtime 4, GE-Proton11-19-x86_64.
+
+- The first and repeat UMU launches passed in the same disposable prefix,
+  including a run with spaces in the path under `/tmp`. The launcher received
+  `PT_MOUSE` for ID 1. Its child received FALSE and `ERROR_INVALID_PARAMETER`
+  (87) and returned successfully to the waiting parent.
+- A negative control returned success and replayed old log lines without
+  producing new reports. The smoke test correctly failed on pass two.
+- A byte-identical copy of OpenWatch v0.0.15 and its data ran offline twice
+  in another fresh UMU prefix. A private KWin virtual display with Xwayland
+  and XTest provided mouse input. The first trace confirmed the GUI loaded
+  the private DLLs. Pointer entry, server selection, field clicks, title-bar
+  drags and normal close worked without the pointer crash. On the second
+  launch with tracing disabled, the previous selection persisted, another
+  server could be selected and the window moved again. Both runs exited 0.
+- The synthetic probe also passed with `--direct` in a disposable prefix.
+  Before and after checks matched for the original launcher and data, GE
+  script and DLL, and existing direct prefix DLLs. File sizes, modification
+  times and symlink targets were unchanged across all three original trees.
+- All nine Rust tests, the mock UMU contract and interrupted-download
+  integration tests passed. The Windows probe compiled with warnings as errors.
+
+### Remaining release gates
+
+- Verify authenticated game launch in the user's own server session.
+  No credentials were entered and no game server connection was tested.
+- Test live installation of the pinned GE asset on a clean system and
+  check the first-run and download screens.
+- Review disk space, interruption recovery and other distributions before
+  packaging and testing a public alpha. Direct GE outside Steam remains
+  unsupported upstream.

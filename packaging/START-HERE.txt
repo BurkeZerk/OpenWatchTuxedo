@@ -49,11 +49,12 @@ IF SOMETHING GOES WRONG
 • If the build check fails, confirm you have GE-Proton11-19-x86_64.
   Clear the Steam/Proton field to use a managed installation instead.
   If the download fails, check connectivity and disk space, then retry.
-  UMU is the default; choose Direct Proton under Settings only if
+• UMU is the default. Choose Direct Proton under Settings only if
   troubleshooting requires the existing fallback. This mode is unsupported
   upstream. The two backends use separate prefixes; sign in again if needed.
   Runner output is stored in the private compatibility folder's session.log.
-  Review and redact logs before sharing. UMU live validation remains pending.
+  Review and redact logs before sharing. Offline UMU tests covered the
+  launcher and mouse input. Authenticated gameplay remains untested.
 • If a game is on another drive, use Drives in the picker. Check /media,
   /run/media or /mnt. The game folder must be accessible to your user.
 • Launchpad is a Linux desktop app. It looks in native, Flatpak and Snap

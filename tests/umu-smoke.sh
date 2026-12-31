@@ -31,16 +31,26 @@ root = pathlib.Path(sys.argv[1])
 PY
 export XDG_DATA_HOME="$tmp/data"
 log="$XDG_DATA_HOME/launchpad-proton/compat-umu/session.log"
+launcher="$tmp/install/OpenWatchLauncher.exe.result"
+child="$tmp/install/ProbeChild.exe.result"
 for pass in 1 2; do
     echo "=== Real UMU probe, pass $pass ==="
-    if ! "$tmp/Launchpad" --launch --umu; then
+    if ! "$tmp/Launchpad" --launch --umu ||
+       ! grep -Fx 'PASS: launcher GetPointerInfo returned mouse data' "$launcher" ||
+       ! grep -Fx 'PASS: child preserved original pointer failure' "$child" ||
+       ! grep -Fx 'PASS: child returned successfully in the same session' "$launcher"; then
+        for report in "$launcher" "$child"; do
+            [ ! -f "$report" ] || cat "$report"
+        done
         [ ! -f "$log" ] || tail -100 "$log"
-        echo "Probe failed; retained $tmp for private inspection." >&2
+        echo "Probe pass $pass failed; retained $tmp for private inspection." >&2
         exit 1
     fi
-    grep -F 'PASS: launcher GetPointerInfo returned mouse data' "$log"
-    grep -F 'PASS: child preserved original pointer failure' "$log"
-    grep -F 'PASS: child returned successfully in the same session' "$log"
+    # Archive both reports out of the install directory so the next pass
+    # must produce its own evidence even if the runner returns success.
+    mv "$launcher" "$tmp/launcher-$pass.result"
+    mv "$child" "$tmp/child-$pass.result"
+    cp "$log" "$tmp/session-$pass.log"
 done
 echo "PASS: real UMU startup and repeat launch, mouse shim and child process."
 echo "Temporary files retained for inspection: $tmp"

@@ -1,6 +1,6 @@
 # Launchpad for Proton
 
-A Linux desktop wrapper for OpenWatchLauncher.exe and the game it starts. It uses a separate GE-Proton 11-19 environment and supplies a mouse-only GetPointerInfo implementation for the launcher. The default backend is UMU, with the original direct-Proton mode retained as an explicit fallback while UMU compatibility is being validated.
+A Linux desktop wrapper for OpenWatchLauncher.exe and the game it starts. It uses a separate GE-Proton 11-19 environment and supplies a mouse-only GetPointerInfo implementation for the launcher. The default backend is UMU, with the original direct-Proton mode retained as an explicit fallback.
 
 ## Using a release
 
@@ -22,6 +22,8 @@ Run `bash packaging/release.sh` on a build system with Python 3.11+, GNU binutil
 
 See [the compatibility notes](MECHANICS.md) for the original behavior and the exact Proton build. The helper is compiled from pointer/src/mouse.c. The wrapper verifies the installed library before creating a modified copy inside the dedicated prefix. No Steam library or original launcher is modified by this fix. A different GE build requires fresh validation. Managed runtimes are stored under the private XDG data directory, and incomplete installs are staged separately from completed installs. Keep the version check in place.
 
-The UMU backend initializes its own prefix through UMU before reapplying the shim, then uses the same prefix and pinned Proton for the actual application. The direct fallback uses the previous prefix (`compat`), not the new UMU prefix (`compat-umu`), so switching backends will not modify the previous sign-in environment. Direct Proton outside Steam is unsupported upstream. UMU live validation is still pending; the automated backend contract tests use a mock runner. A private `session.log` in the selected compatibility directory records runner output for troubleshooting; inspect and redact it before sharing. The offline launcher test covered server selection, mouse movement, clicks and drag input. Playing on a server requires a personal login. Other Linux distributions and game builds may behave differently.
+UMU prepares its own prefix (`compat-umu`) before Launchpad reapplies the shim. The direct fallback keeps the previous prefix (`compat`) and its sign-in state. Direct Proton outside Steam is unsupported upstream. Each backend records runner output in a private `session.log`. Inspect and redact it before sharing.
+
+On CachyOS with UMU 1.4.3 and Steam Runtime 4, first and repeat launches passed with the synthetic Windows probe and OpenWatch v0.0.15. Offline tests covered mouse input, server selection, dragging and normal exit. The probe verified that a Windows child process kept the original pointer behavior. Authenticated gameplay remains untested. See the [host test instructions and results](docs/DEVELOPMENT.md) for details.
 
 The wrapper's source is provided under the MIT license. Third-party components retain their respective licenses.
