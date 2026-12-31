@@ -1,6 +1,28 @@
-# LP-04 · OpenWatch Tuxedo 0.1.0-alpha.2
+# OpenWatch Tuxedo 0.1.0-alpha.3 runtime compatibility
 
-## Observed results on 2026-12-30
+## Alpha 3 checks on 2026-12-30
+
+Alpha 3 retains the Alpha 2 runtime and mouse helper. On CachyOS x86_64
+with Steam Runtime 4 and Xwayland under KWin, the release executable
+passed first and repeat synthetic launcher and child-process probes on
+GE-Proton11-19 under UMU and Direct Proton. The separate Wine 11.23
+control passed both native input runs. The installed umu-launcher package
+was 1.4.4-2 and the runner reported 1.4.3.
+
+The first UMU input run passed twice each on GE, Valve and Experimental.
+On Proton-CachyOS the mouse and child reports passed, but the runner
+exceeded the test's 40-second exit timeout. A full rerun passed all ten
+launches with the exact builds in the table below, including both
+Proton-CachyOS passes and the return to GE's original prefix. The timeout
+remains unexplained. Direct Proton also passed both GE input runs.
+
+All 16 Rust tests, the mock UMU contract and the simulated interrupted
+download test passed. These checks used installed tools and disposable
+prefixes. They did not exercise a live managed installation, a real
+account, a game server or gameplay. The last real launcher check was
+[offline with OpenWatch v0.0.15](DEVELOPMENT.md).
+
+## Alpha 2 results on 2026-12-30
 
 CachyOS x86_64, Steam Runtime 4, Xwayland under a private virtual KWin
 desktop. The installed umu-launcher package reported 1.4.4-2 via pacman
@@ -96,7 +118,7 @@ are patched. Only run trusted, fully installed tools.
    This is a mouse workaround, with no touch or pen emulation. Very fast
    input or a delayed message loop can still affect sampled state.
 
-## Reproduction
+## Reproduce the Alpha 3 checks
 
 Run the following from the source root with Rust, MinGW-w64, binutils,
 Python 3.10+, GNU tar, gzip and the required license notices. The live
@@ -110,9 +132,10 @@ cargo test --locked
 cargo build --locked
 bash tests/provision-failure.sh
 bash packaging/release.sh
-(cd dist-0.1.0-alpha.2 && sha256sum -c SHA256SUMS)
-tar -xf dist-0.1.0-alpha.2/Tuxedo-0.1.0-alpha.2-Linux-x86_64.tar.gz -C ..
-app=../Tuxedo-0.1.0-alpha.2-Linux-x86_64/Tuxedo
+(cd dist-0.1.0-alpha.3 && sha256sum -c SHA256SUMS)
+work="$(mktemp -d)"
+tar -xf dist-0.1.0-alpha.3/Tuxedo-0.1.0-alpha.3-Linux-x86_64.tar.gz -C "$work"
+app="$work"/Tuxedo-0.1.0-alpha.3-Linux-x86_64/Tuxedo
 steam="$HOME/.local/share/Steam"
 ge="$steam/compatibilitytools.d/GE-Proton11-19-x86_64"
 bash tests/umu-contract.sh "$app" "$ge"
@@ -128,5 +151,5 @@ python3 tests/live-input.py "$app" --wine-control
 The harness copies Tuxedo away from the workspace and uses its own XDG
 data directory. Running a debug binary directly under target/debug uses
 the workspace's private .session instead. Keep test prefixes, logs,
-settings and report files private. Only share the verified packages
-listed in [DISTRIBUTION.md](DISTRIBUTION.md) with trusted testers.
+settings and report files private. See the [distribution guide](DISTRIBUTION.md)
+for the contents of each package.

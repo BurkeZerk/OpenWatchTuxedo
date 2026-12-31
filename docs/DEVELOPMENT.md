@@ -5,8 +5,8 @@ OpenWatch launcher or a redistribution of the game. Preserve the working
 mouse compatibility shim until an upstream fix or native launcher removes
 the need for it.
 
-See [LP-04](RUNTIME.md) for current runtime selection, prefix isolation,
-Alpha 2 validation and release paths. The following sections are historical.
+See the [runtime report](RUNTIME.md) and [distribution guide](DISTRIBUTION.md)
+for current results and packages. The following sections are historical.
 
 ## LP-00 — baseline
 
@@ -105,7 +105,7 @@ success. On failure, inspect the current `install/*.result` files and
 For process and DLL diagnostics, prefix the synthetic test command with
 `WINEDEBUG=+process,+loaddll`.
 
-### Astra’s host results on 2026-12-30 (0eec9d9)
+### Host results on 2026-12-30 (0eec9d9)
 
 CachyOS x86_64, UMU 1.4.3, Steam Runtime 4, GE-Proton11-19-x86_64.
 
@@ -129,7 +129,7 @@ CachyOS x86_64, UMU 1.4.3, Steam Runtime 4, GE-Proton11-19-x86_64.
 - All nine Rust tests, the mock UMU contract and interrupted-download
   integration tests passed. The Windows probe compiled with warnings as errors.
 
-## Tuxedo 0.1.0-alpha.1 — private package validation, 2026-12-30
+## Tuxedo 0.1.0-alpha.1 — package validation, 2026-12-30
 
 On CachyOS x86_64 with umu-launcher 1.4.4-2, Steam Runtime 4 and the
 same pinned GE build, the extracted portable binary passed both launches
@@ -147,12 +147,7 @@ and checks both prefixes. The interrupted-download test exercises a fresh
 XDG directory. The compact home, settings, picker and simulated download
 states were reviewed visually. No live GE download was needed.
 
-### Remaining release gates
+### Scope of the Alpha 1 tests
 
-- Verify authenticated game launch in the user's own server session.
-  No credentials were entered and no game server connection was tested.
-- Test live installation of the pinned GE asset on a clean system and
-  check the full download and extraction flow.
-- Review disk space, interruption recovery and other distributions before
-  packaging and testing a public alpha. Direct GE outside Steam remains
-  unsupported upstream.
+These tests used no credentials or game server. They did not cover a live
+managed runtime download, disk exhaustion or other distributions.

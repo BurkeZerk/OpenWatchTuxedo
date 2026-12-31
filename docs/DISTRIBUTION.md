@@ -1,50 +1,44 @@
-# OpenWatch Tuxedo 0.1.0-alpha.2
+# OpenWatch Tuxedo 0.1.0-alpha.3
 
-This private alpha is for trusted community testers only. Supply your own
-Windows launcher, data folder and game. Keep account data and logs private.
+## Choose a download
 
-## Release artifacts
+- `Tuxedo-0.1.0-alpha.3-Linux-x86_64.tar.gz` contains the portable application, setup guide, host check and notices.
+- `openwatch-tuxedo_0.1.0-alpha.3_amd64.deb` installs the same application as `/usr/bin/openwatch-tuxedo`, adds a Games menu entry and places the guide in `/usr/share/doc/openwatch-tuxedo/README`.
+- `Tuxedo-0.1.0-alpha.3-source.tar.gz` contains the wrapper source, locked dependency versions, documentation, tests and packaging scripts. Cargo needs a populated dependency cache or network access for the first build.
 
-- `Tuxedo-0.1.0-alpha.2-Linux-x86_64.tar.gz` contains the portable app.
-- `openwatch-tuxedo_0.1.0-alpha.2_amd64.deb` installs the same executable as
-  `/usr/bin/openwatch-tuxedo` with a Games menu entry.
-- `Tuxedo-0.1.0-alpha.2-source.tar.gz` contains the build inputs and tests.
-- `SHA256SUMS` covers all three packages.
+Download `SHA256SUMS` alongside the package(s) from a trusted source. In a directory containing just these downloads, run
 
-Build from the repository root with `bash packaging/release.sh`. The script
-checks the glibc 2.34 ceiling, builds from an explicit allowlist and runs
-`python3 packaging/verify-release.py`. Run `(cd dist-0.1.0-alpha.2 && sha256sum -c SHA256SUMS)`
-to verify all downloads together. Extract the portable tarball outside
-`dist-0.1.0-alpha.2` and follow `START-HERE.txt`. Distribute only the original packages.
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
 
-The CI workflow builds candidates inside Ubuntu 22.04 with Rust 1.101.0
-and MinGW-w64. Passing the glibc check alone cannot establish compatibility
-with every distribution. The workflow does not publish a release.
+Confirm an `OK` line for each package you intend to use. Stop if a file fails verification or does not appear. For a complete set, omit `--ignore-missing`.
 
-## Host envelope
+## Install
 
-x86_64, glibc 2.34+, a working X11/Wayland desktop and OpenGL/Vulkan GPU
-drivers suitable for Proton. Host tools: Python 3, curl, GNU tar, gzip,
-sha256sum. A supported UMU installation is required for the default backend.
-A portable archive does not ship glibc, kernel support, GPU drivers, or UMU's
-container runtime. Alpine/musl, ARM, and older glibc are not first-release targets.
-Run `./check-host.sh` in the extracted directory for basic diagnostics.
+Follow [START-HERE](../packaging/START-HERE.txt). Tuxedo requires your own Windows launcher with its data folder and game. Neither binary package includes those files, UMU, Proton, glibc or GPU drivers.
 
-Install umu-launcher separately and make sure `umu-run` is on PATH.
-Tuxedo does not provision UMU. UMU may download Steam Linux Runtime 4.
-Select an installed Proton build from Settings. The [testing report](RUNTIME.md)
-lists validated builds. GE-Proton11-19-x86_64 is an optional fallback
-that Tuxedo can install with explicit approval. Direct Proton remains an unsupported fallback with
-a separate prefix.
+- **Portable** — extract the archive, then run `./check-host.sh` and `./Tuxedo` in the extracted folder.
+- **Debian** — on a compatible amd64 system, run `sudo apt install ./openwatch-tuxedo_0.1.0-alpha.3_amd64.deb` from the download directory. Launch with `openwatch-tuxedo` as your normal user.
 
-## Before any public release
+Install [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher#packaging) separately if needed. The Debian package lists it as a recommendation and availability varies. Check `command -v umu-run` before using the default backend. Select an installed Proton build in Settings or approve the managed GE-Proton fallback. Either choice can trigger a separate Steam Linux Runtime download by UMU.
 
-Record clean-install outcomes for Arch/CachyOS, Ubuntu 22.04 or 24.04,
-Debian 12+, Fedora, and Bazzite/SteamOS where feasible. Cover X11/Wayland,
-AMD/Intel/Mesa and NVIDIA as testers are available. Test from a path with
-spaces and a different game drive, with/without existing Steam or UMU. Verify
-first-run approval, interrupted downloads, launcher clicks, game start, restart,
-and safe removal; no credentials or private paths in the distributed artifacts.
-The matrix is a test target, not a list of certified supported distributions.
-Prefer public GitHub release notes and a small troubleshooting issue template;
-do not maintain multiple package formats until demand justifies them.
+## Compatibility limits
+
+The target is x86_64 Linux with glibc 2.34+, X11 or Wayland and suitable OpenGL and Vulkan drivers. The [input tests](RUNTIME.md) cover specific builds on CachyOS with Xwayland. A Debian package and a glibc version check do not establish support for a particular distribution. Other distributions, GPU combinations, native Wayland input, clean online setup and authenticated play remain unverified. ARM, musl and older glibc systems are outside the target.
+
+## Build and verify all packages
+
+Use the [source build prerequisites](../README.md#build-and-test), Python 3.10+, GNU binutils, GNU tar, gzip, the Rust license files (rust-docs) and MinGW-w64 runtime notices. The candidate CI workflow uses Ubuntu 22.04 and Rust 1.101.0. It does not publish releases.
+
+The packaging script rejects executables that require glibc newer than 2.34. On newer hosts it looks for Steam Linux Runtime Sniper's older x86_64 libm. To specify a compatible linking library yourself, set `TUXEDO_LIBM` to its absolute path before building.
+
+```sh
+bash packaging/release.sh
+(cd dist-0.1.0-alpha.3 && sha256sum -c SHA256SUMS)
+python3 packaging/verify-release.py dist-0.1.0-alpha.3
+```
+
+The verifier expects exactly the three packages and manifest in the output directory. Extract into a different directory. To check reproducibility, build again from the extracted source using the same toolchain, dependency cache, linking library and notices, then compare both manifests and all three files byte for byte.
+
+The source archive follows `packaging/source-files.txt`. Use the verified artifacts for distribution. A working tree can contain test prefixes, logs or accounts, and Git history includes contributor metadata.

@@ -1,35 +1,30 @@
-# OpenWatch Tuxedo 0.1.0-alpha.2
+# OpenWatch Tuxedo 0.1.0-alpha.3
 
-**Private alpha for trusted testers.** Authenticated gameplay remains a manual release gate.
+OpenWatch Tuxedo is an independent Linux wrapper for the Windows OpenWatch launcher. Supply your own `OpenWatchLauncher.exe`, its adjacent `data` folder and the matching game files. Tuxedo leaves sign-in and game startup to the Windows launcher. **Authenticated gameplay has not been verified.**
 
-OpenWatch Tuxedo runs your copy of OpenWatchLauncher.exe and the game it starts under Proton. UMU is the default backend. The launcher uses native pointer input when Tuxedo recognizes a working implementation. It applies a private mouse workaround to a recognized broken stub and stops on uncertain builds.
+Alpha 3 preserves Alpha 2's runtime behavior. See the [release notes](RELEASE-NOTES.md) and [test results](docs/RUNTIME.md).
 
-## Using a release
+## Install and launch
 
-Start with [the setup guide](packaging/START-HERE.txt). The portable archive includes a compiled executable with its mouse helper embedded. Extract `Tuxedo-0.1.0-alpha.2-Linux-x86_64.tar.gz` and run `./check-host.sh`, then `./Tuxedo` in the extracted folder. The alternative amd64 Debian package adds OpenWatch Tuxedo to the applications menu. Both use the same per-user data location.
+Use x86_64 Linux with glibc 2.34 or newer, X11 or Wayland and suitable OpenGL and Vulkan drivers. See the [setup guide](packaging/START-HERE.txt) for prerequisites and troubleshooting.
 
-Install [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) separately. UMU may download Steam Linux Runtime files on first use. In **Settings → Select runtime**, choose an installed Valve, Experimental, GE or CachyOS build. Browse to a different tool folder if necessary. For the fallback, choose **Managed GE-Proton 11-19**, save and approve **Install & launch**. The download is 599 MB. Tuxedo checks both the archive and DLL against the original pins.
+1. Install [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher#packaging) for the recommended UMU backend. Check that `command -v umu-run` prints a path. UMU may download the Steam Linux Runtime on first use.
+2. [Verify your download](docs/DISTRIBUTION.md). For the portable build, extract `Tuxedo-0.1.0-alpha.3-Linux-x86_64.tar.gz`, open the extracted folder in a terminal and run `./check-host.sh`, then `./Tuxedo`. Alternatively, install the amd64 Debian package and open OpenWatch Tuxedo from the Games menu.
+3. In **Settings**, choose the original launcher. Under **Select runtime**, choose a fully installed Proton build or browse to its directory. Choose **Save settings**, then **Launch with UMU**.
+4. If you need Proton, select **Managed GE-Proton 11-19** instead, save and choose **Install & launch**. This approves a separate 599 MB download. Tuxedo verifies the archive and extracted DLL. The managed build still uses UMU by default.
 
-New installations use `$XDG_DATA_HOME/openwatch-tuxedo` (normally `~/.local/share/openwatch-tuxedo`). If only the previous `launchpad-proton` directory has settings, a prefix or an installed managed runtime, Tuxedo uses that directory in place. An empty new directory does not mask an existing setup. When both are populated, Tuxedo prefers its own directory. No files are migrated.
+## Compatibility and data
 
-Share the packaged release only with trusted testers. The working directory can contain a private Windows environment and login data. The release script uses an explicit list of source and documentation files.
+Tuxedo recognizes specific Wine pointer implementations. It uses native input when recognized, applies a mouse workaround to a local DLL copy for a known broken implementation and stops on unknown layouts. A Proton update can change compatibility. Direct Proton outside Steam is an unsupported troubleshooting option.
 
-## Building from source
+Each backend and build has a Windows environment. A different selection can require a new sign-in. Settings and prefixes live in `$XDG_DATA_HOME/openwatch-tuxedo` (normally `~/.local/share/openwatch-tuxedo`). If only the older `launchpad-proton` directory has state, Tuxedo reuses it in place. Keep these directories private and redact `session.log` before sharing excerpts.
 
-Use a Linux x86_64 system with current stable Rust (1.89 or later), Cargo, a native C linker and MinGW-w64 with x86_64-w64-mingw32-gcc. Build with `cargo build --release --locked`. The executable is `target/release/tuxedo`. Run `cargo test --locked` for the local checks. Debug builds inside this workspace retain their project-local session. Release builds use XDG_DATA_HOME or the user's local share directory.
+## Build and test
 
-Use `--launch` to start with saved options (add `--install-runtime` to explicitly allow a missing Proton release to be downloaded; use `--umu` or `--direct` to choose a backend for this invocation), or `--screenshot <output.png>` to capture the wrapper without starting the Windows application. Desktop rendering uses eframe with OpenGL on X11 or Wayland. Runtime provisioning additionally requires curl, GNU tar, gzip, and sha256sum. Builds and offline tests do not download runtimes. Live probes use the host’s UMU runtime cache.
+Use Linux x86_64, Rust 1.89 or later, Cargo, a native C linker and MinGW-w64 with `x86_64-w64-mingw32-gcc`. Run `cargo test --locked` and `cargo build --release --locked`. The local executable is `target/release/tuxedo`. In-tree debug builds use the workspace's `.session` directory.
 
-## Creating distributions
+Use `--launch` to start with saved settings. Add `--umu` or `--direct` to select a backend for one launch, or `--install-runtime` to authorize a missing managed runtime download. Use `--screenshot <output.png>` on its own to capture the wrapper without starting the Windows application.
 
-Run `bash packaging/release.sh` on a build system with Python 3.10+, GNU binutils, tar, gzip, Rust license files, and MinGW-w64 runtime notices. The script checks the binary's glibc requirement and rejects releases requiring a version above 2.34. For newer build hosts, set TUXEDO_LIBM to an older compatible x86_64 libm shared object for linking. The script also recognizes Steam Linux Runtime Sniper's libm. No glibc binaries are shipped. The release outputs and SHA256SUMS are in `dist-0.1.0-alpha.2/`. The Alpha 1 directory is left intact.
+For distribution, follow the [packaging instructions](docs/DISTRIBUTION.md) to build with the glibc 2.34 ceiling. See the [integration tests](docs/RUNTIME.md), [earlier offline launcher results](docs/DEVELOPMENT.md) and [compatibility notes](MECHANICS.md).
 
-## Scope and testing
-
-The [Alpha 2 report](docs/RUNTIME.md) records observed results, limits and reproduction commands. The [earlier host tests](docs/DEVELOPMENT.md) include offline OpenWatch v0.0.15 validation. Alpha 2 used a synthetic Windows input and child-process probe. No live server or login was used.
-
-UMU prepares the prefix before Tuxedo installs any required shim. Original GE-Proton11-19 environments retain `compat-umu` or `compat`. Other builds use distinct per-backend directories. Switching builds may require signing in again. Direct Proton outside Steam remains unsupported upstream. Each environment records a private `session.log`. Inspect and redact it before sharing.
-
-The wrapper's source is provided under the MIT license. Third-party components retain their respective licenses.
-
-See the [distribution plan](docs/DISTRIBUTION.md) and [compatibility notes](MECHANICS.md).
+The wrapper is [MIT licensed](LICENSE). Third-party components retain their respective licenses.

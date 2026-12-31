@@ -5,6 +5,7 @@ Cargo.toml
 LICENSE
 MECHANICS.md
 README.md
+RELEASE-NOTES.md
 docs/DEVELOPMENT.md
 docs/DISTRIBUTION.md
 docs/RUNTIME.md
