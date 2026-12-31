@@ -9,6 +9,10 @@ WHAT YOU NEED
 • A 64-bit Intel or AMD Linux desktop with glibc 2.34 or newer, OpenGL,
   Python 3, curl, GNU tar, gzip, sha256sum and graphics drivers suitable
   for Proton.
+• Install umu-launcher using your distribution's package manager or
+  instructions from https://github.com/Open-Wine-Components/umu-launcher.
+  It supplies the Steam Linux Runtime; first use may download additional
+  runtime files. Direct Proton is available only as an explicit fallback.
 • Your own OpenWatchLauncher.exe with its original data folder, the
   matching game files and a server account. Tested with launcher v0.0.15.
 • Launchpad needs GE-Proton11-19-x86_64. If you don't already have it,
@@ -32,7 +36,7 @@ GET STARTED
    Show hidden folders if needed. Choosing Overwatch.exe is optional.
    Save settings.
 
-3. Select Launch with Proton, or Install & launch if Proton is missing.
+3. Select Launch with UMU, or Install & launch if Proton is missing.
    The latter downloads and verifies the pinned release. The first start
    prepares a private Windows environment and can take a little longer. Choose a server and sign in
    inside the Windows window. If it asks for the game, switch back to
@@ -45,9 +49,11 @@ IF SOMETHING GOES WRONG
 • If the build check fails, confirm you have GE-Proton11-19-x86_64.
   Clear the Steam/Proton field to use a managed installation instead.
   If the download fails, check connectivity and disk space, then retry.
-  This wrapper currently runs GE directly, an upstream-unsupported mode
-  outside Steam. UMU integration is planned; cross-distro testing remains
-  necessary.
+  UMU is the default; choose Direct Proton under Settings only if
+  troubleshooting requires the existing fallback. This mode is unsupported
+  upstream. The two backends use separate prefixes; sign in again if needed.
+  Runner output is stored in the private compatibility folder's session.log.
+  Review and redact logs before sharing. UMU live validation remains pending.
 • If a game is on another drive, use Drives in the picker. Check /media,
   /run/media or /mnt. The game folder must be accessible to your user.
 • Launchpad is a Linux desktop app. It looks in native, Flatpak and Snap

@@ -69,7 +69,7 @@ def packages(tmp):
     copy("packaging/START-HERE.txt",portable/"START-HERE.txt")
     copy("LICENSE",portable/"LICENSE")
     notices(portable/"notices")
-    for rel in ("Cargo.toml Cargo.lock LICENSE README.md MECHANICS.md mechanics.json .gitignore docs/DEVELOPMENT.md tests/provision-failure.sh "
+    for rel in ("Cargo.toml Cargo.lock LICENSE README.md MECHANICS.md mechanics.json .gitignore docs/DEVELOPMENT.md tests/provision-failure.sh tests/umu-contract.sh tests/umu-smoke.sh tests/pointer-probe.c "
                 "src/main.rs src/runtime.rs src/provision.rs src/ui.rs src/art.rs src/picker.rs "
                 "pointer/Cargo.toml pointer/build.rs pointer/src/lib.rs pointer/src/mouse.c "
                 "packaging/START-HERE.txt packaging/launchpad-proton.desktop "
@@ -104,6 +104,7 @@ Architecture: amd64
 Installed-Size: {size}
 Maintainer: Launchpad contributors <launchpad@example.invalid>
 Depends: libc6 (>= 2.34), libgcc-s1, libgl1, libegl1, libx11-6, libxcb1, libxkbcommon0, libxrandr2, libxi6, libxcursor1, libwayland-client0, python3, coreutils, curl, tar, gzip
+Recommends: umu-launcher
 Description: Linux desktop wrapper for the OpenWatch launcher
  Starts an existing Windows launcher in a private GE-Proton 11-19
  session with mouse compatibility. Supply your own launcher and game.

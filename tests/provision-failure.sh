@@ -22,13 +22,13 @@ exit 18
 MOCK
 chmod +x "$tmp/bin/curl"
 export HOME="$tmp/home" XDG_DATA_HOME="$tmp/data" PATH="$tmp/bin:$PATH"
-if "$tmp/Launchpad" --launch >"$tmp/out" 2>&1; then
+if "$tmp/Launchpad" --launch --direct >"$tmp/out" 2>&1; then
     echo "Expected a missing-runtime error before any download" >&2
     exit 1
 fi
 grep -q 'approve the download' "$tmp/out"
 test ! -e "$tmp/data/launchpad-proton/runtimes"
-if "$tmp/Launchpad" --launch --install-runtime >"$tmp/out" 2>&1; then
+if "$tmp/Launchpad" --launch --direct --install-runtime >"$tmp/out" 2>&1; then
     echo "Expected an interrupted-download error" >&2
     exit 1
 fi

@@ -1,7 +1,7 @@
 use crate::{
     art,
     picker::{Field, Picker},
-    runtime::{Setup, Status},
+    runtime::{Backend, Setup, Status},
 };
 use eframe::egui::*;
 use std::{
@@ -327,11 +327,20 @@ impl App {
             Status::Downloading(_) => ("DOWNLOADING GE-PROTON", GOLD, "Downloading…"),
             Status::Verifying => ("VERIFYING DOWNLOAD", GOLD, "Verifying…"),
             Status::Extracting => ("INSTALLING GE-PROTON", GOLD, "Installing…"),
+            Status::InitializingUmu => ("PREPARING UMU", GOLD, "Preparing…"),
             Status::Opening => ("STARTING", GOLD, "Opening…"),
             Status::Running => ("SESSION ACTIVE", GOOD, "Running"),
             _ if needs_runtime => ("INSTALLATION REQUIRED", GOLD, "Install & launch"),
             _ if error.is_some() => ("CHECK SETUP", GOLD, "Launch with Proton"),
-            _ => ("READY TO LAUNCH", GOOD, "Launch with Proton"),
+            _ => (
+                "READY TO LAUNCH",
+                GOOD,
+                if self.opts.backend == Backend::Umu {
+                    "Launch with UMU"
+                } else {
+                    "Launch with Proton"
+                },
+            ),
         };
         p.circle_filled(at(x + 5., y - 74.), 8., dot.gamma_multiply(0.12));
         p.circle_filled(at(x + 5., y - 74.), 4., dot);
@@ -352,10 +361,15 @@ impl App {
             ),
             Status::Verifying => "Checking the official release checksum.".into(),
             Status::Extracting => "Installing Proton in your private data folder.".into(),
+            Status::InitializingUmu => {
+                "Preparing Steam Linux Runtime (first start may download).".into()
+            }
             _ if needs_runtime && !busy => "Install GE-Proton once (599 MB download).".into(),
             _ if busy => "Keep the Windows launcher open while you play.".into(),
-            _ if w < 760. => "One Proton session for both apps.".into(),
-            _ => "Run the launcher and game in one Proton session.".into(),
+            _ if self.opts.backend == Backend::Umu => {
+                "Run the launcher and game in one UMU session.".into()
+            }
+            _ => "Direct Proton compatibility fallback.".into(),
         };
         label(
             &p,
@@ -532,6 +546,22 @@ impl App {
                         self.message.clear();
                     }
                 });
+            }
+            ui.separator();
+            ui.label(RichText::new("Execution backend").color(WHITE).strong());
+            ui.horizontal(|ui| {
+                let umu_changed = ui.radio_value(&mut draft.backend, Backend::Umu, "UMU (recommended)").changed();
+                let direct_changed = ui.radio_value(&mut draft.backend, Backend::Direct, "Direct Proton (fallback)").changed();
+                if umu_changed || direct_changed {
+                    self.message.clear();
+                }
+            });
+            if draft.backend == Backend::Umu && !crate::runtime::umu_available() {
+                ui.colored_label(GOLD, "umu-run is missing. Install umu-launcher for your distribution.");
+            } else if draft.backend == Backend::Direct {
+                ui.label("Direct Proton is unsupported upstream. This fallback uses your previous prefix.");
+            } else {
+                ui.label("UMU manages the Steam Linux Runtime and has its own private prefix.");
             }
             ui.add_space(4.);
             if self.message.is_empty(){

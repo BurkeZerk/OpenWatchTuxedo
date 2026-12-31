@@ -3,6 +3,7 @@ use std::{
     env,
     fs::{self, File},
     io::{self, Write},
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::mpsc::Sender,
@@ -136,13 +137,67 @@ fn discover(home: &Path, data: &Path, near: &Path) -> Setup {
         launcher: launch.unwrap_or_default(),
         game: game.unwrap_or_default(),
         steam: detected_steam(home, data),
+        backend: Backend::default(),
     }
 }
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Backend {
+    #[default]
+    Umu,
+    Direct,
+}
+impl Backend {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Umu => "UMU",
+            Self::Direct => "Direct Proton",
+        }
+    }
+    fn folder(self) -> &'static str {
+        match self {
+            // Keep the previously working prefix intact. A backend switch
+            // must not silently migrate account data or Wine configuration.
+            Self::Umu => "compat-umu",
+            Self::Direct => "compat",
+        }
+    }
+    fn check(self) -> Result<(), String> {
+        if self == Self::Umu && !umu_available() {
+            return Err("UMU is not installed. Install umu-launcher for your Linux distribution, or explicitly select Direct Proton in Settings.".into());
+        }
+        Ok(())
+    }
+}
+pub fn umu_available() -> bool {
+    env::var_os("PATH").is_some_and(|paths| {
+        env::split_paths(&paths).any(|p| {
+            fs::metadata(p.join("umu-run"))
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
+    })
+}
+#[derive(Clone, Copy)]
+enum Phase {
+    Prepare,
+    Launch,
+}
+impl Phase {
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Prepare => "getcompatpath",
+            Self::Launch => "waitforexitandrun",
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Setup {
     pub launcher: PathBuf,
     pub game: PathBuf,
     pub steam: PathBuf,
+    #[serde(default)]
+    pub backend: Backend,
 }
 fn home() -> PathBuf {
     PathBuf::from(env::var_os("HOME").unwrap_or_default())
@@ -170,6 +225,7 @@ pub enum Status {
     Downloading(u64),
     Verifying,
     Extracting,
+    InitializingUmu,
     Opening,
     Running,
     Done,
@@ -220,45 +276,84 @@ impl Setup {
                 "Choose an absolute Steam or Proton folder, or clear the optional field.".into(),
             );
         }
-        Ok(())
+        self.backend.check()
     }
     pub fn game_path(&self) -> String {
         format!("Z:{}", self.game.to_string_lossy().replace('/', "\\"))
     }
-    fn command(&self) -> Command {
-        let proton = self.proton();
-        let mut c = Command::new(proton.join("proton"));
-        let steam = if self.steam == proton || proton == crate::provision::managed(&state()) {
-            if let Some(dir) = proton
-                .parent()
-                .filter(|p| p.ends_with("compatibilitytools.d"))
-                .and_then(Path::parent)
-            {
-                dir.to_owned()
-            } else {
-                detected_steam(&home(), &data_home())
+    fn command(&self, root: &Path, proton: &Path, phase: Phase) -> Command {
+        let mut c = match self.backend {
+            Backend::Umu => {
+                let mut c = Command::new("umu-run");
+                // UMU expects the compatibility data root as WINEPREFIX.
+                // In a new UMU prefix, pfx may be a symlink back to this root.
+                c.env("WINEPREFIX", root)
+                    .env("PROTONPATH", proton)
+                    .env("GAMEID", "0")
+                    .env("PROTON_VERB", phase.verb())
+                    .env("PROTONFIXES_DISABLE", "1")
+                    .env_remove("STORE")
+                    .env_remove("UMU_NO_RUNTIME")
+                    .env_remove("UMU_NO_PROTON")
+                    .env_remove("UMU_CONTAINER_NSENTER")
+                    .env_remove("RUNTIMEPATH")
+                    .env_remove("STEAM_COMPAT_DATA_PATH")
+                    .env_remove("STEAM_COMPAT_CLIENT_INSTALL_PATH")
+                    .env_remove("STEAM_COMPAT_TOOL_PATHS")
+                    .env_remove("STEAM_COMPAT_MOUNTS")
+                    .env_remove("STEAM_COMPAT_SHADER_PATH")
+                    .env_remove("STEAM_COMPAT_APP_ID")
+                    .env_remove("STEAM_COMPAT_LAUNCHER_SERVICE")
+                    .env_remove("SteamAppId")
+                    .env_remove("SteamGameId");
+                // Preparation already let UMU check/install its runtime.
+                // Do not check for another runtime update between patch and launch.
+                if matches!(phase, Phase::Launch) {
+                    c.env("UMU_RUNTIME_UPDATE", "0");
+                }
+                c
             }
-        } else {
-            self.steam.clone()
+            Backend::Direct => {
+                let mut c = Command::new(proton.join("proton"));
+                let steam = if self.steam == self.proton()
+                    || self.proton() == crate::provision::managed(&state())
+                {
+                    if let Some(dir) = proton
+                        .parent()
+                        .filter(|p| p.ends_with("compatibilitytools.d"))
+                        .and_then(Path::parent)
+                    {
+                        dir.to_owned()
+                    } else {
+                        detected_steam(&home(), &data_home())
+                    }
+                } else {
+                    self.steam.clone()
+                };
+                c.env("STEAM_COMPAT_DATA_PATH", root)
+                    .env("STEAM_COMPAT_CLIENT_INSTALL_PATH", steam)
+                    .env("SteamAppId", "0")
+                    .env("SteamGameId", "0")
+                    .env_remove("WINEPREFIX")
+                    .env_remove("PROTONPATH")
+                    .env_remove("PROTON_VERB")
+                    .arg(phase.verb());
+                c
+            }
         };
         c.current_dir(self.launcher.parent().unwrap())
-            .env("STEAM_COMPAT_DATA_PATH", state().join("compat"))
-            .env("STEAM_COMPAT_CLIENT_INSTALL_PATH", steam)
             .env("STEAM_COMPAT_INSTALL_PATH", self.launcher.parent().unwrap())
-            .env("SteamAppId", "0")
-            .env("SteamGameId", "0")
             .env("PROTON_USE_XALIA", "0")
             .env("PROTONFIXES_DISABLE_UPSCALERS", "1")
             .env("PYTHONDONTWRITEBYTECODE", "1")
-            .env_remove("WINEPREFIX")
             .env_remove("PROTON_USE_WINED3D")
             .env_remove("PROTON_LOG")
+            .env_remove("UMU_LOG")
             .env_remove("WINEDLLOVERRIDES")
             .env_remove("STEAM_COMPAT_CONFIG")
-            .env_remove("PROTONPATH")
+            .env_remove("PROTON_DLL_COPY")
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .arg(&self.launcher);
         let wayland = if env::var_os("DISPLAY").is_some() {
             "0"
         } else {
@@ -266,13 +361,23 @@ impl Setup {
         };
         c.env("PROTON_ENABLE_WAYLAND", wayland)
             .env("PROTON_USE_WAYLAND", wayland);
+        if matches!(phase, Phase::Launch) {
+            c.env("WINEDLLOVERRIDES", "user32=n,b");
+        }
         c
     }
     pub fn launch(&self, tx: &Sender<Status>, permit_download: bool) -> Result<(), String> {
         self.check()?;
         ensure_state().map_err(problem)?;
-        let root = state().join("compat");
+        let data = state();
+        let root = data.join(self.backend.folder());
         fs::create_dir_all(&root).map_err(problem)?;
+        // A private prefix can contain symlinks, but its root may not escape
+        // the app's own data. Reject before invoking any runner.
+        within(&root, &data)?;
+        if fs::symlink_metadata(root.join("pfx")).is_ok() {
+            within(&root.join("pfx"), &root)?;
+        }
         let lock = File::options()
             .create(true)
             .write(true)
@@ -288,40 +393,34 @@ impl Setup {
             crate::provision::ensure(&state(), tx)?;
             let _ = tx.send(Status::Preparing);
         }
-        let dll = mouse_edition(fs::read(self.proton().join(DLL)).map_err(problem)?)?;
+        let proton = self.proton().canonicalize().map_err(problem)?;
+        let dll = mouse_edition(fs::read(proton.join(DLL)).map_err(problem)?)?;
         let system = root.join("pfx/drive_c/windows/system32");
         let user = system.join("user32.dll");
-        if !user.is_file() || !root.join("version").exists() {
-            let status = self
-                .command()
-                .arg("getcompatpath")
-                .arg(&self.launcher)
+        let (log, log_path) = session_log(&root)?;
+        // Always prepare using UMU itself before applying the shim. This
+        // ensures any runtime/prefix update happens before patching user32.
+        if self.backend == Backend::Umu || !user.is_file() || !root.join("version").exists() {
+            if self.backend == Backend::Umu {
+                let _ = tx.send(Status::InitializingUmu);
+            }
+            let status = capture(self.command(&root, &proton, Phase::Prepare), &log)?
                 .status()
-                .map_err(problem)?;
-            if !status.success() || !user.is_file() {
-                return Err("Proton could not prepare its private Windows folder. Check free disk space and the Steam folder.".into());
+                .map_err(|e| format!("Could not start {}: {e}", self.backend.name()))?;
+            if !status.success() || !user.is_file() || !root.join("version").is_file() {
+                return Err(format!("{} could not prepare the private Windows folder ({status}). See {}. Check UMU, connectivity and free disk space.", self.backend.name(), log_path.display()));
             }
         }
-        if !system
-            .canonicalize()
-            .map_err(problem)?
-            .starts_with(root.canonicalize().map_err(problem)?)
-        {
-            return Err("The Windows system folder is outside this session.".into());
-        }
+        within(&system, &root)?;
         for (path, bytes) in [(system.join("padmouse.dll"), MOUSE), (user, &dll[..])] {
             if path.is_symlink() || fs::read(&path).ok().as_deref() != Some(bytes) {
                 atomic(&path, bytes).map_err(problem)?;
             }
         }
         let _ = tx.send(Status::Opening);
-        let mut process = self
-            .command()
-            .env("WINEDLLOVERRIDES", "user32=n,b")
-            .arg("waitforexitandrun")
-            .arg(&self.launcher)
+        let mut process = capture(self.command(&root, &proton, Phase::Launch), &log)?
             .spawn()
-            .map_err(problem)?;
+            .map_err(|e| format!("Could not start {}: {e}", self.backend.name()))?;
         for _ in 0..20 {
             if process.try_wait().map_err(problem)?.is_some() {
                 break;
@@ -334,11 +433,46 @@ impl Setup {
         let status = process.wait().map_err(problem)?;
         if !status.success() {
             return Err(format!(
-                "Proton stopped ({status}). Check the launcher and Steam folders in Settings."
+                "{} stopped ({status}). See {} for diagnostics.",
+                self.backend.name(),
+                log_path.display()
             ));
         }
         Ok(())
     }
+}
+fn within(path: &Path, root: &Path) -> Result<(), String> {
+    if !path
+        .canonicalize()
+        .map_err(problem)?
+        .starts_with(root.canonicalize().map_err(problem)?)
+    {
+        return Err("A private session path points outside Launchpad's data directory.".into());
+    }
+    Ok(())
+}
+fn session_log(root: &Path) -> Result<(File, PathBuf), String> {
+    // A fresh private log per backend: no writing through an existing symlink,
+    // no accumulating per-run logs, and no verbose environment dump.
+    let path = root.join("session.log");
+    let tmp = root.join(format!(".session-log-{}", std::process::id()));
+    let log = File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)
+        .map_err(problem)?;
+    if let Err(e) = fs::rename(&tmp, &path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(problem(e));
+    }
+    Ok((log, path))
+}
+fn capture(mut command: Command, log: &File) -> Result<Command, String> {
+    command
+        .stdout(Stdio::from(log.try_clone().map_err(problem)?))
+        .stderr(Stdio::from(log.try_clone().map_err(problem)?));
+    Ok(command)
 }
 fn problem(e: io::Error) -> String {
     format!("Session error — {e}")
@@ -405,13 +539,68 @@ mod tests {
         assert_eq!(opts.launcher, install.join(EXE));
         assert_eq!(opts.steam, steam);
         assert_eq!(opts.proton(), ge);
-        opts.steam = ge;
+        opts.steam = ge.clone();
+        opts.backend = Backend::Direct;
         assert!(opts.check().is_ok());
         assert!(opts
-            .command()
+            .command(&temp.join("compat"), &ge, Phase::Launch)
             .get_envs()
             .any(|(k, v)| k == "STEAM_COMPAT_CLIENT_INSTALL_PATH" && v == Some(steam.as_os_str())));
         fs::remove_dir_all(temp).unwrap();
+    }
+    #[test]
+    fn umu_contract_passes_absolute_paths_and_correct_verbs() {
+        use std::ffi::OsStr;
+        let setup = Setup {
+            launcher: "/path with spaces/OpenWatchLauncher.exe".into(),
+            game: PathBuf::new(),
+            steam: PathBuf::new(),
+            backend: Backend::Umu,
+        };
+        let root = Path::new("/private data/compat-umu");
+        let proton = Path::new("/GE-Proton11-19-x86_64");
+        for phase in [Phase::Prepare, Phase::Launch] {
+            let c = setup.command(root, proton, phase);
+            assert_eq!(c.get_program(), OsStr::new("umu-run"));
+            assert_eq!(
+                c.get_args().collect::<Vec<_>>(),
+                [setup.launcher.as_os_str()]
+            );
+            assert_eq!(c.get_current_dir(), setup.launcher.parent());
+            let env: std::collections::HashMap<_, _> = c.get_envs().collect();
+            assert_eq!(env[OsStr::new("PROTONPATH")], Some(proton.as_os_str()));
+            assert_eq!(env[OsStr::new("WINEPREFIX")], Some(root.as_os_str()));
+            assert_eq!(
+                env[OsStr::new("PROTON_VERB")],
+                Some(OsStr::new(phase.verb()))
+            );
+            for removed in [
+                "UMU_NO_RUNTIME",
+                "UMU_NO_PROTON",
+                "STEAM_COMPAT_DATA_PATH",
+                "STEAM_COMPAT_CLIENT_INSTALL_PATH",
+            ] {
+                assert_eq!(env[OsStr::new(removed)], None);
+            }
+            assert_eq!(
+                env[OsStr::new("WINEDLLOVERRIDES")],
+                if matches!(phase, Phase::Launch) {
+                    Some(OsStr::new("user32=n,b"))
+                } else {
+                    None
+                }
+            );
+        }
+    }
+    #[test]
+    fn old_settings_default_to_umu_without_migrating_direct_prefix() {
+        let settings: Setup = serde_json::from_str(
+            r#"{"launcher":"/game/OpenWatchLauncher.exe","game":"","steam":"/Steam"}"#,
+        )
+        .unwrap();
+        assert_eq!(settings.backend, Backend::Umu);
+        assert_eq!(Backend::Umu.folder(), "compat-umu");
+        assert_eq!(Backend::Direct.folder(), "compat");
     }
     #[test]
     fn wrong_build_stops() {

@@ -22,15 +22,28 @@ fn main() {
                     Verifying => eprintln!("Verifying GE-Proton archive…"),
                     Extracting => eprintln!("Extracting GE-Proton…"),
                     Preparing => eprintln!("Preparing compatibility environment…"),
+                    InitializingUmu => eprintln!(
+                        "Preparing UMU and its Steam Linux Runtime (first start may download it)…"
+                    ),
                     Opening => eprintln!("Opening OpenWatch…"),
                     Running => eprintln!("Session running."),
                     _ => (),
                 }
             }
         });
-        if let Err(e) =
-            runtime::Setup::load().launch(&tx, std::env::args().any(|a| a == "--install-runtime"))
-        {
+        let mut setup = runtime::Setup::load();
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        if args.iter().any(|a| a == "--umu") && args.iter().any(|a| a == "--direct") {
+            eprintln!("Choose only one backend: --umu or --direct.");
+            std::process::exit(2);
+        }
+        if args.iter().any(|a| a == "--umu") {
+            setup.backend = runtime::Backend::Umu;
+        }
+        if args.iter().any(|a| a == "--direct") {
+            setup.backend = runtime::Backend::Direct;
+        }
+        if let Err(e) = setup.launch(&tx, args.iter().any(|a| a == "--install-runtime")) {
             eprintln!("{e}");
             std::process::exit(1)
         }
